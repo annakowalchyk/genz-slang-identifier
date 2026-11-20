@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="810" height="450" viewBox="0 0 810 450">
+<rect width="810" height="450" rx="14" fill="#f8fafc"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748b"/></marker></defs>
+<path d="M400 72 L400 125" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M260 151 L280 151" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M540 151 L520 151" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M170 177 L148 246" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M400 177 L400 246" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M640 177 L650 246" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M148 298 L350 363" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M400 298 L400 363" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M650 298 L450 363" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="280" y="24" width="240" height="48" rx="9" fill="#1e3a5f"/>
+<text x="400.0" y="53.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">CLI / user</text>
+<rect x="25" y="125" width="235" height="52" rx="9" fill="#5a7088"/>
+<text x="142.5" y="156.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Data collection (pending)</text>
+<rect x="280" y="125" width="240" height="52" rx="9" fill="#1e3a5f"/>
+<text x="400.0" y="156.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Preprocessing + labels</text>
+<rect x="540" y="125" width="245" height="52" rx="9" fill="#5a7088"/>
+<text x="662.5" y="156.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Reference slang dictionary</text>
+<rect x="45" y="246" width="205" height="52" rx="9" fill="#176968"/>
+<text x="147.5" y="277.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Keyword baseline</text>
+<rect x="298" y="246" width="205" height="52" rx="9" fill="#176968"/>
+<text x="400.5" y="277.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Naive Bayes</text>
+<rect x="550" y="246" width="205" height="52" rx="9" fill="#777777"/>
+<text x="652.5" y="277.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Transformer (pending)</text>
+<rect x="280" y="363" width="240" height="52" rx="9" fill="#1e3a5f"/>
+<text x="400.0" y="394.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Evaluation + metrics</text>
+</svg>

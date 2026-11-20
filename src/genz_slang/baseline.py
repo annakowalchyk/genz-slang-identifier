@@ -1,0 +1,39 @@
+"""Dictionary keyword-matching baseline for sentence-level classification."""
+
+import re
+from pathlib import Path
+
+import pandas as pd
+
+from genz_slang.preprocessing import normalize_text
+
+
+def load_lexicon(path: str | Path) -> list[str]:
+    """Load nonempty slang terms from a CSV with a required ``term`` column."""
+    frame = pd.read_csv(path)
+    if "term" not in frame.columns:
+        raise ValueError("Lexicon CSV must contain a 'term' column")
+    return sorted({str(t).strip() for t in frame["term"].dropna() if str(t).strip()})
+
+
+class KeywordBaseline:
+    """Predict slang when any term or phrase occurs in sentence context."""
+
+    def __init__(self, terms: list[str]) -> None:
+        """Compile case-insensitive patterns for dictionary terms and phrases."""
+        cleaned = [term.strip() for term in terms if term.strip()]
+        if not cleaned:
+            raise ValueError("At least one nonempty dictionary term is required")
+        self.patterns = [
+            re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
+            for term in cleaned
+        ]
+
+    def predict_one(self, text: str) -> int:
+        """Predict one label: one for slang, zero for no dictionary match."""
+        value = normalize_text(text)
+        return int(any(pattern.search(value) for pattern in self.patterns))
+
+    def predict(self, texts: list[str]) -> list[int]:
+        """Predict binary labels for a list of sentences."""
+        return [self.predict_one(text) for text in texts]
