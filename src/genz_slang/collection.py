@@ -156,7 +156,7 @@ def main():
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    df.to_csv(output_path, index=False)
+    df.to_csv(output_path, index=False, encoding="utf-8-sig")
 
     logger.info(
         "Saved %d comments to %s",
