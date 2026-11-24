@@ -1,4 +1,3 @@
-
 """Collect top-level YouTube comments for the Gen-Z slang project."""
 
 import argparse
@@ -63,12 +62,14 @@ def get_comments(youtube, video_id, max_comments=50):
             comment = item["snippet"]["topLevelComment"]
             snippet = comment["snippet"]
 
-            comments.append({
-                "comment_id": comment["id"],
-                "video_id": video_id,
-                "text": snippet["textDisplay"],
-                "published_at": snippet["publishedAt"],
-            })
+            comments.append(
+                {
+                    "comment_id": comment["id"],
+                    "video_id": video_id,
+                    "text": snippet["textDisplay"],
+                    "published_at": snippet["publishedAt"],
+                }
+            )
 
         next_page = response.get("nextPageToken")
 
@@ -119,9 +120,7 @@ def collect_dataset(video_ids, max_per_video=50):
 
 def main():
     """Collect YouTube comments and save them locally as CSV."""
-    parser = argparse.ArgumentParser(
-        description="Collect YouTube comments for slang detection."
-    )
+    parser = argparse.ArgumentParser(description="Collect YouTube comments for slang detection.")
 
     parser.add_argument(
         "--video-ids",
