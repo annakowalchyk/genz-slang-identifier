@@ -25,8 +25,7 @@ class KeywordBaseline:
         if not cleaned:
             raise ValueError("At least one nonempty dictionary term is required")
         self.patterns = [
-            re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
-            for term in cleaned
+            re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE) for term in cleaned
         ]
 
     def predict_one(self, text: str) -> int:

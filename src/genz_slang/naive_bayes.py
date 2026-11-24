@@ -14,9 +14,7 @@ def train_naive_bayes(texts: list[str], labels: list[int], alpha: float = 0.5) -
         raise ValueError("alpha must be positive")
     if not texts or len(texts) != len(labels) or len(set(labels)) < 2:
         raise ValueError("Training requires matching, nonempty texts and both binary classes")
-    model = Pipeline(
-        [("counts", CountVectorizer()), ("classifier", MultinomialNB(alpha=alpha))]
-    )
+    model = Pipeline([("counts", CountVectorizer()), ("classifier", MultinomialNB(alpha=alpha))])
     model.fit(texts, labels)
     return model
 

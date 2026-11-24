@@ -31,6 +31,7 @@ def test_preprocessing_preserves_meaningful_punctuation() -> None:
     """Strip whitespace without dropping emoji or punctuation."""
     assert normalize_text("  no cap! 🔥  ") == "no cap! 🔥"
 
+
 def test_keyword_matching_normalizes_apostrophes() -> None:
     """Match slang phrases regardless of apostrophe style."""
     model = KeywordBaseline(["it’s giving"])
