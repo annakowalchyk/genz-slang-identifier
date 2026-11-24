@@ -21,7 +21,7 @@ class KeywordBaseline:
 
     def __init__(self, terms: list[str]) -> None:
         """Compile case-insensitive patterns for dictionary terms and phrases."""
-        cleaned = [term.strip() for term in terms if term.strip()]
+        cleaned = [normalize_text(term) for term in terms if term.strip()]
         if not cleaned:
             raise ValueError("At least one nonempty dictionary term is required")
         self.patterns = [

@@ -30,3 +30,16 @@ def test_empty_lexicon_fails() -> None:
 def test_preprocessing_preserves_meaningful_punctuation() -> None:
     """Strip whitespace without dropping emoji or punctuation."""
     assert normalize_text("  no cap! 🔥  ") == "no cap! 🔥"
+
+def test_keyword_matching_normalizes_apostrophes() -> None:
+    """Match slang phrases regardless of apostrophe style."""
+    model = KeywordBaseline(["it’s giving"])
+    assert model.predict_one("it's giving") == 1
+    assert model.predict_one("it’s giving") == 1
+
+
+def test_keyword_matching_normalizes_whitespace() -> None:
+    """Match slang phrases regardless of excessive whitespace."""
+    model = KeywordBaseline(["no    cap"])
+    assert model.predict_one("no cap") == 1
+    assert model.predict_one("no    cap") == 1
