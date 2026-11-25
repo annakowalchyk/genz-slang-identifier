@@ -6,7 +6,11 @@ import logging
 from pathlib import Path
 
 from genz_slang.baseline import KeywordBaseline, load_lexicon
-from genz_slang.evaluation import binary_metrics, load_labeled_csv
+from genz_slang.evaluation import (
+    comprehensive_metrics,
+    load_labeled_csv,
+    majority_class_baseline,
+)
 from genz_slang.naive_bayes import load_model, save_model, train_naive_bayes
 
 LOGGER = logging.getLogger(__name__)
@@ -31,6 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
     evn = sub.add_parser("evaluate-nb", help="Evaluate a trusted saved model on a TEST CSV")
     evn.add_argument("--csv", type=Path, required=True)
     evn.add_argument("--model", type=Path, required=True)
+    evm = sub.add_parser("evaluate-majority", help="Evaluate the majority-class baseline")
+    evm.add_argument("--train-csv", type=Path, required=True)
+    evm.add_argument("--test-csv", type=Path, required=True)
     return parser
 
 
@@ -39,23 +46,39 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO)
+
     if args.command == "status":
         print("Starter ready: baseline, Naive Bayes, evaluation, CLI, and tests. ")
         print("Pending: authorized data collection, labeling, transformer, final experiments.")
+
     elif args.command == "predict-baseline":
         model = KeywordBaseline(load_lexicon(args.lexicon))
         print(json.dumps({"prediction": model.predict_one(args.text)}))
+
     elif args.command == "evaluate-baseline":
         texts, labels = load_labeled_csv(str(args.csv))
         model = KeywordBaseline(load_lexicon(args.lexicon))
-        print(json.dumps(binary_metrics(labels, model.predict(texts)), indent=2))
+        predictions = model.predict(texts)
+        print(json.dumps(comprehensive_metrics(labels, predictions), indent=2))
+
     elif args.command == "train-nb":
         texts, labels = load_labeled_csv(str(args.csv))
         model = train_naive_bayes(texts, labels, args.alpha)
         save_model(model, args.output)
         LOGGER.info("Saved trained model to %s", args.output)
+
     elif args.command == "evaluate-nb":
         texts, labels = load_labeled_csv(str(args.csv))
         model = load_model(args.model)
         predictions = model.predict(texts).tolist()
-        print(json.dumps(binary_metrics(labels, predictions), indent=2))
+        print(json.dumps(comprehensive_metrics(labels, predictions), indent=2))
+
+    elif args.command == "evaluate-majority":
+        _, train_labels = load_labeled_csv(str(args.train_csv))
+        _, test_labels = load_labeled_csv(str(args.test_csv))
+        print(
+            json.dumps(
+                majority_class_baseline(train_labels, test_labels),
+                indent=2,
+            )
+        )
