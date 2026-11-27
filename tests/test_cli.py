@@ -6,6 +6,7 @@ import sys
 import pandas as pd
 
 from genz_slang.cli import build_parser, main
+from genz_slang.naive_bayes import load_model
 
 
 def test_status_command_parses() -> None:
@@ -151,3 +152,49 @@ def test_evaluate_majority_cli(tmp_path, monkeypatch, capsys) -> None:
     assert scores["recall"] == 0.0
     assert scores["confusion_matrix"] == [[2, 0], [1, 0]]
     assert "classification_report" in scores
+
+
+def test_train_nb_cli_custom_options(tmp_path, monkeypatch) -> None:
+    """Verify that CLI training applies custom n-grams and class priors."""
+    csv_path = tmp_path / "train.csv"
+    model_path = tmp_path / "model.joblib"
+
+    pd.DataFrame(
+        {
+            "text": ["thank you", "great video", "very helpful", "no cap"],
+            "label": [0, 0, 0, 1],
+        }
+    ).to_csv(csv_path, index=False)
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "genz-slang",
+            "train-nb",
+            "--csv",
+            str(csv_path),
+            "--output",
+            str(model_path),
+            "--alpha",
+            "0.3",
+            "--ngram-range",
+            "both",
+            "--uniform-prior",
+        ],
+    )
+
+    main()
+
+    assert model_path.exists()
+
+    model = load_model(model_path)
+    vectorizer = model.named_steps["counts"]
+    classifier = model.named_steps["classifier"]
+
+    assert vectorizer.ngram_range == (1, 2)
+    assert classifier.alpha == 0.3
+    assert classifier.fit_prior is False
+
+    features = vectorizer.get_feature_names_out()
+    assert "cap" in features
+    assert "no cap" in features

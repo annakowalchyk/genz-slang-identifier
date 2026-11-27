@@ -32,6 +32,17 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--csv", type=Path, required=True)
     train.add_argument("--output", type=Path, required=True)
     train.add_argument("--alpha", type=float, default=0.5)
+    train.add_argument(
+        "--ngram-range",
+        choices=["unigram", "bigram", "both"],
+        default="unigram",
+        help="Select unigram, bigram, or combined features",
+    )
+    train.add_argument(
+        "--uniform-prior",
+        action="store_true",
+        help="Use equal class priors instead of learned class frequencies",
+    )
     evn = sub.add_parser("evaluate-nb", help="Evaluate a trusted saved model on a TEST CSV")
     evn.add_argument("--csv", type=Path, required=True)
     evn.add_argument("--model", type=Path, required=True)
@@ -63,7 +74,21 @@ def main() -> None:
 
     elif args.command == "train-nb":
         texts, labels = load_labeled_csv(str(args.csv))
-        model = train_naive_bayes(texts, labels, args.alpha)
+
+        ngram_options = {
+            "unigram": (1, 1),
+            "bigram": (2, 2),
+            "both": (1, 2),
+        }
+
+        model = train_naive_bayes(
+            texts,
+            labels,
+            alpha=args.alpha,
+            ngram_range=ngram_options[args.ngram_range],
+            fit_prior=not args.uniform_prior,
+        )
+
         save_model(model, args.output)
         LOGGER.info("Saved trained model to %s", args.output)
 
