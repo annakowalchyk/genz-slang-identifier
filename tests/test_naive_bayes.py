@@ -1,8 +1,15 @@
-"""Tests for fitting and persisting the starter Naive Bayes model."""
+"""Tests for fitting, configuring, and persisting the Naive Bayes model."""
 
+import numpy as np
 import pytest
 
-from genz_slang.naive_bayes import load_model, save_model, train_naive_bayes
+from genz_slang.naive_bayes import (
+    load_model,
+    preprocess_for_nb,
+    save_model,
+    tokenize_for_nb,
+    train_naive_bayes,
+)
 
 
 def test_naive_bayes_fit_and_reload(tmp_path) -> None:
@@ -20,3 +27,134 @@ def test_naive_bayes_rejects_one_class() -> None:
     """Require both classes to make training meaningful."""
     with pytest.raises(ValueError):
         train_naive_bayes(["example"], [1])
+
+
+def test_naive_bayes_rejects_invalid_alpha() -> None:
+    """Reject nonpositive and nonfinite smoothing values."""
+    for alpha in [0, -0.5, float("inf"), float("nan")]:
+        with pytest.raises(ValueError):
+            train_naive_bayes(["no cap", "thank you"], [1, 0], alpha=alpha)
+
+
+def test_naive_bayes_rejects_empty_data() -> None:
+    """Reject an empty training dataset."""
+    with pytest.raises(ValueError):
+        train_naive_bayes([], [])
+
+
+def test_naive_bayes_rejects_mismatched_lengths() -> None:
+    """Require one label for every training text."""
+    with pytest.raises(ValueError):
+        train_naive_bayes(["no cap", "thank you"], [1])
+
+
+def test_naive_bayes_rejects_empty_text() -> None:
+    """Reject empty and whitespace-only training texts."""
+    for text in ["", "   "]:
+        with pytest.raises(ValueError):
+            train_naive_bayes([text, "thank you"], [1, 0])
+
+
+def test_naive_bayes_rejects_invalid_labels() -> None:
+    """Reject labels outside the two binary classes."""
+    with pytest.raises(ValueError):
+        train_naive_bayes(
+            ["no cap", "thank you", "great video"],
+            [1, 0, 2],
+        )
+
+
+def test_preprocess_for_nb() -> None:
+    """Normalize whitespace, apostrophes, and capitalization."""
+    assert preprocess_for_nb("  IT’S   GIVING  ") == "it's giving"
+
+
+def test_tokenize_for_nb() -> None:
+    """Preserve slang, single-character words, punctuation, and emojis."""
+    tokens = tokenize_for_nb("29:55 she ate u tf up😭😭")
+    assert tokens == [
+        "29",
+        ":",
+        "55",
+        "she",
+        "ate",
+        "u",
+        "tf",
+        "up",
+        "😭",
+        "😭",
+    ]
+
+
+def test_naive_bayes_unigrams() -> None:
+    """Verify that unigram features contain individual tokens."""
+    model = train_naive_bayes(
+        ["no cap", "thank you"],
+        [1, 0],
+        ngram_range=(1, 1),
+    )
+    features = model.named_steps["counts"].get_feature_names_out()
+
+    assert "no" in features
+    assert "cap" in features
+    assert "no cap" not in features
+
+
+def test_naive_bayes_bigrams() -> None:
+    """Verify that bigram features contain two-token sequences."""
+    model = train_naive_bayes(
+        ["no cap", "thank you"],
+        [1, 0],
+        ngram_range=(2, 2),
+    )
+    features = model.named_steps["counts"].get_feature_names_out()
+
+    assert "no cap" in features
+    assert "thank you" in features
+    assert "cap" not in features
+
+
+def test_naive_bayes_combined_ngrams() -> None:
+    """Verify that combined features include unigrams and bigrams."""
+    model = train_naive_bayes(
+        ["no cap", "thank you"],
+        [1, 0],
+        ngram_range=(1, 2),
+    )
+    features = model.named_steps["counts"].get_feature_names_out()
+
+    assert "no" in features
+    assert "cap" in features
+    assert "no cap" in features
+
+
+def test_naive_bayes_invalid_ngram_range() -> None:
+    """Reject invalid n-gram configurations."""
+    with pytest.raises(ValueError):
+        train_naive_bayes(
+            ["no cap", "thank you"],
+            [1, 0],
+            ngram_range=(2, 1),
+        )
+
+
+def test_naive_bayes_learned_priors() -> None:
+    """Verify that learned priors reflect training class frequencies."""
+    texts = ["thank you", "great video", "very helpful", "no cap"]
+    labels = [0, 0, 0, 1]
+
+    model = train_naive_bayes(texts, labels, fit_prior=True)
+    priors = np.exp(model.named_steps["classifier"].class_log_prior_)
+
+    assert np.allclose(priors, [0.75, 0.25])
+
+
+def test_naive_bayes_uniform_priors() -> None:
+    """Verify that uniform priors assign equal class probabilities."""
+    texts = ["thank you", "great video", "very helpful", "no cap"]
+    labels = [0, 0, 0, 1]
+
+    model = train_naive_bayes(texts, labels, fit_prior=False)
+    priors = np.exp(model.named_steps["classifier"].class_log_prior_)
+
+    assert np.allclose(priors, [0.5, 0.5])
