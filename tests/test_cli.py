@@ -2,11 +2,19 @@
 
 import json
 import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pandas as pd
+import pytest
 
 from genz_slang.cli import build_parser, main
 from genz_slang.naive_bayes import load_model
+from genz_slang.transformer import (
+    DEFAULT_MAX_LENGTH,
+    DEFAULT_MODEL_NAME,
+    TransformerConfig,
+)
 
 
 def test_status_command_parses() -> None:
@@ -198,3 +206,281 @@ def test_train_nb_cli_custom_options(tmp_path, monkeypatch) -> None:
     features = vectorizer.get_feature_names_out()
     assert "cap" in features
     assert "no cap" in features
+
+
+def test_train_transformer_cli_defaults() -> None:
+    """Verify default transformer training arguments."""
+    args = build_parser().parse_args(
+        [
+            "train-transformer",
+            "--csv",
+            "train.csv",
+            "--output",
+            "transformer_model",
+        ]
+    )
+
+    assert args.command == "train-transformer"
+    assert args.model_name == DEFAULT_MODEL_NAME
+    assert args.max_length == DEFAULT_MAX_LENGTH
+    assert args.learning_rate == 2e-5
+    assert args.batch_size == 8
+    assert args.epochs == 3
+    assert args.weight_decay == 0.01
+    assert args.seed == 42
+    assert args.class_weights is False
+
+
+def test_train_transformer_cli_custom_options() -> None:
+    """Verify that custom transformer training arguments are parsed."""
+    args = build_parser().parse_args(
+        [
+            "train-transformer",
+            "--csv",
+            "train.csv",
+            "--output",
+            "transformer_model",
+            "--model-name",
+            "roberta-base",
+            "--max-length",
+            "64",
+            "--learning-rate",
+            "0.00003",
+            "--batch-size",
+            "16",
+            "--epochs",
+            "5",
+            "--weight-decay",
+            "0.02",
+            "--seed",
+            "123",
+            "--class-weights",
+        ]
+    )
+
+    assert args.command == "train-transformer"
+    assert args.model_name == "roberta-base"
+    assert args.max_length == 64
+    assert args.learning_rate == 3e-5
+    assert args.batch_size == 16
+    assert args.epochs == 5
+    assert args.weight_decay == 0.02
+    assert args.seed == 123
+    assert args.class_weights is True
+
+
+def test_evaluate_transformer_cli_defaults() -> None:
+    """Verify default transformer evaluation arguments."""
+    args = build_parser().parse_args(
+        [
+            "evaluate-transformer",
+            "--csv",
+            "test.csv",
+            "--model",
+            "transformer_model",
+        ]
+    )
+
+    assert args.command == "evaluate-transformer"
+    assert args.batch_size == 8
+    assert args.max_length is None
+
+
+def test_evaluate_transformer_cli_custom_options() -> None:
+    """Verify that evaluation arguments can be overridden."""
+    args = build_parser().parse_args(
+        [
+            "evaluate-transformer",
+            "--csv",
+            "test.csv",
+            "--model",
+            "transformer_model",
+            "--batch-size",
+            "4",
+            "--max-length",
+            "64",
+        ]
+    )
+
+    assert args.command == "evaluate-transformer"
+    assert args.batch_size == 4
+    assert args.max_length == 64
+
+
+def test_train_transformer_cli_execution(tmp_path, monkeypatch) -> None:
+    """Verify transformer training and saving through the CLI."""
+    csv_path = tmp_path / "train.csv"
+    model_path = tmp_path / "transformer_model"
+
+    texts = ["no cap", "lowkey fire", "thank you", "great video"]
+    labels = [1, 1, 0, 0]
+
+    pd.DataFrame(
+        {
+            "text": texts,
+            "label": labels,
+        }
+    ).to_csv(csv_path, index=False)
+
+    model = Mock()
+    tokenizer = Mock()
+
+    mock_train = Mock(return_value=(model, tokenizer, [0.7, 0.5]))
+    mock_save = Mock()
+
+    monkeypatch.setattr(
+        "genz_slang.transformer.train_transformer",
+        mock_train,
+    )
+    monkeypatch.setattr(
+        "genz_slang.transformer.save_transformer",
+        mock_save,
+    )
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "genz-slang",
+            "train-transformer",
+            "--csv",
+            str(csv_path),
+            "--output",
+            str(model_path),
+            "--model-name",
+            "vinai/bertweet-base",
+            "--max-length",
+            "64",
+            "--learning-rate",
+            "0.00003",
+            "--batch-size",
+            "4",
+            "--epochs",
+            "2",
+            "--weight-decay",
+            "0.02",
+            "--seed",
+            "123",
+            "--class-weights",
+        ],
+    )
+
+    main()
+
+    expected_config = TransformerConfig(
+        model_name="vinai/bertweet-base",
+        max_length=64,
+        learning_rate=3e-5,
+        batch_size=4,
+        epochs=2,
+        weight_decay=0.02,
+        seed=123,
+        use_class_weights=True,
+    )
+
+    mock_train.assert_called_once_with(
+        texts,
+        labels,
+        expected_config,
+    )
+
+    mock_save.assert_called_once_with(
+        model,
+        tokenizer,
+        model_path,
+    )
+
+
+@pytest.mark.parametrize(
+    "saved_length, override_length, expected_length",
+    [
+        (64, None, 64),
+        (64, 32, 32),
+        (None, None, DEFAULT_MAX_LENGTH),
+    ],
+)
+def test_evaluate_transformer_cli_execution(
+    tmp_path,
+    monkeypatch,
+    capsys,
+    saved_length,
+    override_length,
+    expected_length,
+) -> None:
+    """Verify transformer evaluation and maximum length selection."""
+    csv_path = tmp_path / "test.csv"
+    model_path = tmp_path / "transformer_model"
+
+    texts = ["no cap", "thank you"]
+    labels = [1, 0]
+
+    pd.DataFrame(
+        {
+            "text": texts,
+            "label": labels,
+        }
+    ).to_csv(csv_path, index=False)
+
+    model = Mock()
+    model.config = SimpleNamespace()
+
+    if saved_length is not None:
+        model.config.training_max_length = saved_length
+
+    tokenizer = Mock()
+
+    expected_metrics = {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "macro_f1": 1.0,
+        "weighted_f1": 1.0,
+        "confusion_matrix": [[1, 0], [0, 1]],
+        "classification_report": {},
+    }
+
+    mock_load = Mock(return_value=(model, tokenizer))
+    mock_evaluate = Mock(return_value=expected_metrics)
+
+    monkeypatch.setattr(
+        "genz_slang.transformer.load_transformer",
+        mock_load,
+    )
+    monkeypatch.setattr(
+        "genz_slang.transformer.evaluate_transformer",
+        mock_evaluate,
+    )
+
+    cli_args = [
+        "genz-slang",
+        "evaluate-transformer",
+        "--csv",
+        str(csv_path),
+        "--model",
+        str(model_path),
+        "--batch-size",
+        "4",
+    ]
+
+    if override_length is not None:
+        cli_args.extend(["--max-length", str(override_length)])
+
+    monkeypatch.setattr(sys, "argv", cli_args)
+
+    main()
+
+    mock_load.assert_called_once_with(model_path)
+
+    mock_evaluate.assert_called_once_with(
+        texts,
+        labels,
+        model,
+        tokenizer,
+        max_length=expected_length,
+        batch_size=4,
+    )
+
+    scores = json.loads(capsys.readouterr().out)
+
+    assert scores == expected_metrics
