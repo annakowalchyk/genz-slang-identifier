@@ -49,6 +49,35 @@ def build_parser() -> argparse.ArgumentParser:
     evm = sub.add_parser("evaluate-majority", help="Evaluate the majority-class baseline")
     evm.add_argument("--train-csv", type=Path, required=True)
     evm.add_argument("--test-csv", type=Path, required=True)
+
+    train_tf = sub.add_parser(
+        "train-transformer",
+        help="Fine-tune a transformer on a TRAINING CSV",
+    )
+    train_tf.add_argument("--csv", type=Path, required=True)
+    train_tf.add_argument("--output", type=Path, required=True)
+    train_tf.add_argument("--model-name", default="vinai/bertweet-base")
+    train_tf.add_argument("--max-length", type=int, default=128)
+    train_tf.add_argument("--learning-rate", type=float, default=2e-5)
+    train_tf.add_argument("--batch-size", type=int, default=8)
+    train_tf.add_argument("--epochs", type=int, default=3)
+    train_tf.add_argument("--weight-decay", type=float, default=0.01)
+    train_tf.add_argument("--seed", type=int, default=42)
+    train_tf.add_argument(
+        "--class-weights",
+        action="store_true",
+        help="Use balanced class weights during training",
+    )
+
+    evt = sub.add_parser(
+        "evaluate-transformer",
+        help="Evaluate a saved transformer on a TEST CSV",
+    )
+    evt.add_argument("--csv", type=Path, required=True)
+    evt.add_argument("--model", type=Path, required=True)
+    evt.add_argument("--batch-size", type=int, default=8)
+    evt.add_argument("--max-length", type=int, default=None)
+
     return parser
 
 
@@ -59,8 +88,9 @@ def main() -> None:
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO)
 
     if args.command == "status":
-        print("Starter ready: baseline, Naive Bayes, evaluation, CLI, and tests. ")
-        print("Pending: authorized data collection, labeling, transformer, final experiments.")
+        print("Implemented: keyword baseline, majority baseline, Naive Bayes, transformer.")
+        print("Available: preprocessing, evaluation metrics, and CLI experiments.")
+        print("Pending: finalized labeled dataset and final model experiments.")
 
     elif args.command == "predict-baseline":
         model = KeywordBaseline(load_lexicon(args.lexicon))
@@ -107,3 +137,64 @@ def main() -> None:
                 indent=2,
             )
         )
+    elif args.command == "train-transformer":
+        from genz_slang.transformer import (
+            TransformerConfig,
+            save_transformer,
+            train_transformer,
+        )
+
+        texts, labels = load_labeled_csv(str(args.csv))
+
+        config = TransformerConfig(
+            model_name=args.model_name,
+            max_length=args.max_length,
+            learning_rate=args.learning_rate,
+            batch_size=args.batch_size,
+            epochs=args.epochs,
+            weight_decay=args.weight_decay,
+            seed=args.seed,
+            use_class_weights=args.class_weights,
+        )
+
+        model, tokenizer, training_losses = train_transformer(
+            texts,
+            labels,
+            config,
+        )
+
+        save_transformer(model, tokenizer, args.output)
+
+        LOGGER.info("Saved trained transformer to %s", args.output)
+        LOGGER.info("Training losses: %s", training_losses)
+
+    elif args.command == "evaluate-transformer":
+        from genz_slang.transformer import (
+            DEFAULT_MAX_LENGTH,
+            evaluate_transformer,
+            load_transformer,
+        )
+
+        texts, labels = load_labeled_csv(str(args.csv))
+
+        model, tokenizer = load_transformer(args.model)
+
+        max_length = args.max_length
+
+        if max_length is None:
+            max_length = getattr(
+                model.config,
+                "training_max_length",
+                DEFAULT_MAX_LENGTH,
+            )
+
+        metrics = evaluate_transformer(
+            texts,
+            labels,
+            model,
+            tokenizer,
+            max_length=max_length,
+            batch_size=args.batch_size,
+        )
+
+        print(json.dumps(metrics, indent=2))
