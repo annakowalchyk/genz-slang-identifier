@@ -8,7 +8,9 @@ from genz_slang.naive_bayes import (
     preprocess_for_nb,
     save_model,
     tokenize_for_nb,
+    top_slang_features,
     train_naive_bayes,
+    tune_naive_bayes,
 )
 
 
@@ -158,3 +160,35 @@ def test_naive_bayes_uniform_priors() -> None:
     priors = np.exp(model.named_steps["classifier"].class_log_prior_)
 
     assert np.allclose(priors, [0.5, 0.5])
+
+
+def test_tune_naive_bayes_ranks_settings() -> None:
+    """Score every setting and sort from best to worst mean F1."""
+    texts = ["no cap bro", "lowkey fire fr", "bro ate", "fr fr no cap"] * 3 + [
+        "thank you",
+        "great recipe",
+        "nice video",
+        "very helpful",
+    ] * 3
+    labels = [1] * 12 + [0] * 12
+    results = tune_naive_bayes(texts, labels, alphas=(0.1, 1.0), n_splits=3)
+
+    assert len(results) == 2 * 3 * 2  # alphas x n-gram ranges x priors
+    scores = [r["mean_f1"] for r in results]
+    assert scores == sorted(scores, reverse=True)
+    assert set(results[0]) >= {"alpha", "ngram_range", "uniform_prior", "mean_f1"}
+
+
+def test_tune_naive_bayes_rejects_too_few_groups() -> None:
+    """Grouped cross-validation needs at least as many groups as folds."""
+    with pytest.raises(ValueError):
+        train_texts = ["no cap", "thank you"] * 5
+        tune_naive_bayes(train_texts, [1, 0] * 5, groups=["a", "b"] * 5, n_splits=5)
+
+
+def test_top_slang_features() -> None:
+    """Rank words seen mostly in slang sentences first."""
+    texts = ["no cap bro", "bro fr", "bro ate", "nice video", "nice recipe", "thank you"]
+    model = train_naive_bayes(texts, [1, 1, 1, 0, 0, 0], alpha=0.1)
+    assert top_slang_features(model, n=1) == ["bro"]
+    assert "nice" not in top_slang_features(model, n=5, min_count=1)

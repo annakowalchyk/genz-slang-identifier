@@ -1,15 +1,23 @@
 """Bag-of-words Multinomial Naive Bayes implementation."""
 
+import itertools
 import math
 import re
 from pathlib import Path
 
 import joblib
+import numpy as np
 from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 
+from genz_slang.evaluation import binary_metrics
 from genz_slang.preprocessing import normalize_text
+
+# Settings compared by tune_naive_bayes; the names match the train-nb CLI options
+DEFAULT_ALPHAS = (0.01, 0.05, 0.1, 0.25, 0.5, 1.0)
+NGRAM_OPTIONS = {"unigram": (1, 1), "bigram": (2, 2), "both": (1, 2)}
 
 
 def preprocess_for_nb(text: str) -> str:
@@ -68,6 +76,75 @@ def train_naive_bayes(
 
     model.fit(texts, labels)
     return model
+
+
+def tune_naive_bayes(
+    texts: list[str],
+    labels: list[int],
+    groups: list[str] | None = None,
+    alphas: tuple[float, ...] = DEFAULT_ALPHAS,
+    ngram_names: tuple[str, ...] = tuple(NGRAM_OPTIONS),
+    n_splits: int = 5,
+    seed: int = 42,
+) -> list[dict]:
+    """Compare Naive Bayes settings with cross-validation on TRAINING data only.
+
+    For every combination of alpha, n-gram range and prior, the training data is
+    split into ``n_splits`` parts; the model is trained on all but one part and
+    scored on the held-out part, once per part. Passing ``groups`` (e.g. video
+    IDs) keeps each group inside a single part. Returns one dict per setting,
+    sorted from best to worst mean F1 on the slang class.
+    """
+    if groups is not None and len(set(groups)) < n_splits:
+        raise ValueError("Grouped cross-validation needs at least n_splits groups")
+    if groups is None:
+        splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    else:
+        splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    folds = list(splitter.split(texts, labels, groups=groups))
+
+    results = []
+    for alpha, ngram_name, fit_prior in itertools.product(alphas, ngram_names, (True, False)):
+        fold_scores = []
+        for fit_rows, check_rows in folds:
+            model = train_naive_bayes(
+                [texts[i] for i in fit_rows],
+                [labels[i] for i in fit_rows],
+                alpha=alpha,
+                ngram_range=NGRAM_OPTIONS[ngram_name],
+                fit_prior=fit_prior,
+            )
+            predictions = model.predict([texts[i] for i in check_rows]).tolist()
+            fold_scores.append(binary_metrics([labels[i] for i in check_rows], predictions))
+        results.append(
+            {
+                "alpha": alpha,
+                "ngram_range": ngram_name,
+                "uniform_prior": not fit_prior,
+                "mean_f1": float(np.mean([s["f1"] for s in fold_scores])),
+                "std_f1": float(np.std([s["f1"] for s in fold_scores])),
+                "mean_precision": float(np.mean([s["precision"] for s in fold_scores])),
+                "mean_recall": float(np.mean([s["recall"] for s in fold_scores])),
+            }
+        )
+    return sorted(results, key=lambda r: r["mean_f1"], reverse=True)
+
+
+def top_slang_features(model: Pipeline, n: int = 15, min_count: int = 3) -> list[str]:
+    """Return the features that most strongly push a prediction toward slang.
+
+    Features are ranked by log P(feature | slang) - log P(feature | non-slang).
+    Features seen fewer than ``min_count`` times in training are skipped, since
+    a word seen once or twice says little.
+    """
+    classifier = model.named_steps["classifier"]
+    features = model.named_steps["counts"].get_feature_names_out()
+    slang = list(classifier.classes_).index(1)
+    non_slang = list(classifier.classes_).index(0)
+    log_ratio = classifier.feature_log_prob_[slang] - classifier.feature_log_prob_[non_slang]
+    times_seen = classifier.feature_count_.sum(axis=0)
+    ranked = [i for i in np.argsort(-log_ratio) if times_seen[i] >= min_count]
+    return [str(features[i]) for i in ranked[:n]]
 
 
 def save_model(model: Pipeline, path: str | Path) -> None:

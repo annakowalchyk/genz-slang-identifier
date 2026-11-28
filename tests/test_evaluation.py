@@ -8,6 +8,7 @@ from genz_slang.evaluation import (
     comprehensive_metrics,
     load_labeled_csv,
     majority_class_baseline,
+    save_predictions,
 )
 
 
@@ -107,3 +108,12 @@ def test_majority_class_invalid_labels() -> None:
 
     with pytest.raises(ValueError):
         majority_class_baseline([0, 1], [0, 2])
+
+
+def test_save_predictions(tmp_path) -> None:
+    """Write one row per sentence with its label, prediction and correctness."""
+    path = tmp_path / "out" / "predictions.csv"
+    save_predictions(["no cap", "hello"], [1, 0], [1, 1], path)
+    frame = pd.read_csv(path)
+    assert frame["text"].tolist() == ["no cap", "hello"]
+    assert frame["correct"].tolist() == [True, False]
