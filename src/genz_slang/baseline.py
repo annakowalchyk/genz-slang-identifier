@@ -9,11 +9,15 @@ from genz_slang.preprocessing import normalize_text
 
 
 def load_lexicon(path: str | Path) -> list[str]:
-    """Load nonempty slang terms from a CSV with a required ``term`` column."""
+    """Load nonempty slang terms from a CSV with a ``term`` or ``keyword`` column.
+
+    ``keyword`` is the column name used by the Gen-Z slang dataset's genz_slang.csv.
+    """
     frame = pd.read_csv(path)
-    if "term" not in frame.columns:
-        raise ValueError("Lexicon CSV must contain a 'term' column")
-    return sorted({str(t).strip() for t in frame["term"].dropna() if str(t).strip()})
+    column = "term" if "term" in frame.columns else "keyword"
+    if column not in frame.columns:
+        raise ValueError("Lexicon CSV must contain a 'term' or 'keyword' column")
+    return sorted({str(t).strip() for t in frame[column].dropna() if str(t).strip()})
 
 
 class KeywordBaseline:

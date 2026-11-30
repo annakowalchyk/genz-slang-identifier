@@ -1,5 +1,7 @@
 """Consistent metrics for both baseline and statistical classifiers."""
 
+from pathlib import Path
+
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
@@ -21,6 +23,17 @@ def load_labeled_csv(path: str) -> tuple[list[str], list[int]]:
     if not labels.isin([0, 1]).all():
         raise ValueError("Labels must be exactly zero or one")
     return frame["text"].astype(str).tolist(), labels.astype(int).tolist()
+
+
+def save_predictions(
+    texts: list[str], labels: list[int], predictions: list[int], path: str | Path
+) -> None:
+    """Write each sentence with its true label and prediction, for error analysis."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frame = pd.DataFrame({"text": texts, "label": labels, "prediction": predictions})
+    frame["correct"] = frame["label"] == frame["prediction"]
+    frame.to_csv(path, index=False)
 
 
 def binary_metrics(true_labels: list[int], predictions: list[int]) -> dict[str, float]:

@@ -5,13 +5,25 @@ import json
 import logging
 from pathlib import Path
 
+import pandas as pd
+
 from genz_slang.baseline import KeywordBaseline, load_lexicon
+from genz_slang.data_prep import prepare_data
 from genz_slang.evaluation import (
     comprehensive_metrics,
     load_labeled_csv,
     majority_class_baseline,
+    save_predictions,
 )
-from genz_slang.naive_bayes import load_model, save_model, train_naive_bayes
+from genz_slang.naive_bayes import (
+    DEFAULT_ALPHAS,
+    NGRAM_OPTIONS,
+    load_model,
+    save_model,
+    top_slang_features,
+    train_naive_bayes,
+    tune_naive_bayes,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -22,12 +34,30 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="Display starter implementation status")
+    prep = sub.add_parser(
+        "prepare-data", help="Clean Master_file.xlsx and split it into train/test CSVs by video"
+    )
+    prep.add_argument("--xlsx", type=Path, required=True)
+    prep.add_argument("--output-dir", type=Path, default=Path("data/processed"))
+    prep.add_argument("--seed", type=int, default=42)
+    tune = sub.add_parser(
+        "tune-nb", help="Compare Naive Bayes settings by cross-validation on a TRAINING CSV"
+    )
+    tune.add_argument("--csv", type=Path, required=True)
+    tune.add_argument("--alphas", type=float, nargs="+", default=list(DEFAULT_ALPHAS))
+    tune.add_argument(
+        "--group-column",
+        default="video_id",
+        help="Keep rows sharing this column in the same fold; 'none' to disable",
+    )
+    tune.add_argument("--seed", type=int, default=42)
     pred = sub.add_parser("predict-baseline", help="Predict with the slang dictionary")
     pred.add_argument("--text", required=True)
     pred.add_argument("--lexicon", type=Path, required=True)
     evb = sub.add_parser("evaluate-baseline", help="Evaluate baseline on a labeled CSV")
     evb.add_argument("--csv", type=Path, required=True)
     evb.add_argument("--lexicon", type=Path, required=True)
+    evb.add_argument("--predictions", type=Path, help="Optional CSV of per-sentence predictions")
     train = sub.add_parser("train-nb", help="Train Naive Bayes on a TRAINING CSV")
     train.add_argument("--csv", type=Path, required=True)
     train.add_argument("--output", type=Path, required=True)
@@ -46,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     evn = sub.add_parser("evaluate-nb", help="Evaluate a trusted saved model on a TEST CSV")
     evn.add_argument("--csv", type=Path, required=True)
     evn.add_argument("--model", type=Path, required=True)
+    evn.add_argument("--predictions", type=Path, help="Optional CSV of per-sentence predictions")
     evm = sub.add_parser("evaluate-majority", help="Evaluate the majority-class baseline")
     evm.add_argument("--train-csv", type=Path, required=True)
     evm.add_argument("--test-csv", type=Path, required=True)
@@ -92,6 +123,44 @@ def main() -> None:
         print("Available: preprocessing, evaluation metrics, and CLI experiments.")
         print("Pending: finalized labeled dataset and final model experiments.")
 
+    elif args.command == "prepare-data":
+        counts = prepare_data(args.xlsx, args.output_dir, seed=args.seed)
+        if counts["needs_label"]:
+            LOGGER.warning(
+                "%d rows have no usable label; see %s",
+                counts["needs_label"],
+                args.output_dir / "needs_label.csv",
+            )
+        print(json.dumps(counts, indent=2))
+
+    elif args.command == "tune-nb":
+        texts, labels = load_labeled_csv(str(args.csv))
+        groups = None
+        if args.group_column.lower() != "none":
+            frame = pd.read_csv(args.csv)
+            if args.group_column in frame.columns:
+                groups = frame[args.group_column].astype(str).tolist()
+            else:
+                LOGGER.warning("No %r column; folds will not be grouped", args.group_column)
+        results = tune_naive_bayes(
+            texts, labels, groups=groups, alphas=tuple(args.alphas), seed=args.seed
+        )
+        for r in results:
+            prior = "uniform" if r["uniform_prior"] else "learned"
+            LOGGER.info(
+                "alpha=%-5s ngrams=%-7s prior=%-7s F1=%.3f (+/- %.3f)",
+                r["alpha"],
+                r["ngram_range"],
+                prior,
+                r["mean_f1"],
+                r["std_f1"],
+            )
+        best = results[0]
+        options = f"--alpha {best['alpha']} --ngram-range {best['ngram_range']}"
+        if best["uniform_prior"]:
+            options += " --uniform-prior"
+        print(json.dumps({"best": best, "train_nb_options": options, "all": results}, indent=2))
+
     elif args.command == "predict-baseline":
         model = KeywordBaseline(load_lexicon(args.lexicon))
         print(json.dumps({"prediction": model.predict_one(args.text)}))
@@ -100,32 +169,31 @@ def main() -> None:
         texts, labels = load_labeled_csv(str(args.csv))
         model = KeywordBaseline(load_lexicon(args.lexicon))
         predictions = model.predict(texts)
+        if args.predictions:
+            save_predictions(texts, labels, predictions, args.predictions)
         print(json.dumps(comprehensive_metrics(labels, predictions), indent=2))
 
     elif args.command == "train-nb":
         texts, labels = load_labeled_csv(str(args.csv))
 
-        ngram_options = {
-            "unigram": (1, 1),
-            "bigram": (2, 2),
-            "both": (1, 2),
-        }
-
         model = train_naive_bayes(
             texts,
             labels,
             alpha=args.alpha,
-            ngram_range=ngram_options[args.ngram_range],
+            ngram_range=NGRAM_OPTIONS[args.ngram_range],
             fit_prior=not args.uniform_prior,
         )
 
         save_model(model, args.output)
         LOGGER.info("Saved trained model to %s", args.output)
+        LOGGER.info("Strongest slang signals: %s", ", ".join(top_slang_features(model)))
 
     elif args.command == "evaluate-nb":
         texts, labels = load_labeled_csv(str(args.csv))
         model = load_model(args.model)
         predictions = model.predict(texts).tolist()
+        if args.predictions:
+            save_predictions(texts, labels, predictions, args.predictions)
         print(json.dumps(comprehensive_metrics(labels, predictions), indent=2))
 
     elif args.command == "evaluate-majority":

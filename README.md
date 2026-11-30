@@ -33,9 +33,9 @@ Alternatively, in an activated compatible Python environment, run `python -m pip
 
 The proposal calls for (a) a Gen-Z slang and emoji dictionary and (b) around 1,000 manually reviewed sentences, initially from Reddit and otherwise via the YouTube API. **These datasets are not bundled.** Follow relevant API permissions, platform terms, and institutional research requirements; do not commit API keys, personally identifying details, or raw comments without authorization.
 
-Place the reference dictionary locally in `data/raw/` as a CSV containing a `term` column. If the downloaded file has a different column name, normalize it locally to `term` or supply a CSV with a column called `term`. Do not confuse the dictionary with the labeled sentence dataset.
+Place the reference dictionary locally in `data/raw/` as a CSV containing a `term` column. The Gen-Z Slang Dataset's `genz_slang.csv`, which names the column `keyword`, also works as is. Do not confuse the dictionary with the labeled sentence dataset.
 
-Place your manually labeled sentence dataset in `data/processed/labeled_sentences.csv` with these columns:
+The team labels comments in `Master_file.xlsx` (one tab per video category). Put it in `data/raw/` and run `genz-slang prepare-data` (see below) to create `data/processed/labeled_sentences.csv`, `train.csv` and `test.csv`. A labeled sentence CSV has these columns:
 
 | column | meaning |
 |---|---|
@@ -68,14 +68,36 @@ To evaluate dictionary matching on a CSV of manually labeled sentences:
 genz-slang evaluate-baseline --csv data/processed/test.csv --lexicon data/raw/slang_dictionary.csv
 ```
 
-To train Naive Bayes on your *training split* and evaluate a held-out test split:
+### Naive Bayes experiment
 
-```bash
-genz-slang train-nb --csv data/processed/train.csv --output artifacts/naive_bayes.joblib --alpha 0.5
-genz-slang evaluate-nb --csv data/processed/test.csv --model artifacts/naive_bayes.joblib
-```
+1. **Prepare the data.** Reads the five category tabs of `Master_file.xlsx` (not COMBINED), repairs garbled characters, and sets aside rows whose label is blank or not 0/1 in `needs_label.csv`. It then holds out about 20% of comments as the test set, keeping every video entirely in train or entirely in test so the model is tested on videos it has never seen. `--seed` (default 42) fixes the split.
 
-The CLI uses Python logging (`--verbose` enables more detail). Metrics display precision, recall, F1 and accuracy. The training command deliberately does **not** split data automatically; the team must design and document that experiment, prevent leakage, and use a held-out test set.
+   ```bash
+   genz-slang prepare-data --xlsx data/raw/Master_file.xlsx
+   ```
+
+2. **Choose settings on the training split only.** Compares alpha (0.01 to 1.0), n-grams (unigram, bigram, both) and learned vs. uniform priors with 5-fold cross-validation, grouping folds by `video_id`. It prints every setting's mean F1 and the best one as ready-to-use `train-nb` options. The test split is not touched.
+
+   ```bash
+   genz-slang tune-nb --csv data/processed/train.csv
+   ```
+
+3. **Train with the chosen settings, then evaluate once on the test split.** Training logs the words that most strongly signal slang. `--predictions` saves each test sentence with its prediction for error analysis.
+
+   ```bash
+   genz-slang train-nb --csv data/processed/train.csv --output artifacts/naive_bayes.joblib \
+       --alpha 0.25 --ngram-range unigram --uniform-prior
+   genz-slang evaluate-nb --csv data/processed/test.csv --model artifacts/naive_bayes.joblib \
+       --predictions artifacts/nb_predictions.csv
+   genz-slang evaluate-baseline --csv data/processed/test.csv --lexicon data/raw/genz_slang.csv \
+       --predictions artifacts/baseline_predictions.csv
+   genz-slang evaluate-majority --train-csv data/processed/train.csv \
+       --test-csv data/processed/test.csv
+   ```
+
+   Replace the `train-nb` options with the `train_nb_options` that `tune-nb` prints if the data changes.
+
+The CLI uses Python logging (`--verbose` enables more detail). Metrics display precision, recall, F1 and accuracy. The training command does **not** split data itself; `prepare-data` makes the split once, by video, so every model is trained and tested on the same comments.
 
 ## Testing and formatting
 
@@ -91,7 +113,8 @@ CI runs these checks on pull requests and pushes. Each function/class should ret
 
 - `preprocessing.py`: simple whitespace handling (team should decide preprocessing rules before training).
 - `baseline.py`: keyword baseline with boundaries for words and phrases.
-- `naive_bayes.py`: CountVectorizer + MultinomialNB using tunable alpha (Lidstone smoothing when `0 < alpha < 1`).
+- `data_prep.py`: cleans `Master_file.xlsx` and splits it into train/test CSVs by video.
+- `naive_bayes.py`: CountVectorizer + MultinomialNB using tunable alpha (Lidstone smoothing when `0 < alpha < 1`), cross-validated setting selection, and the most slang-indicative features.
 - `evaluation.py`: binary classification metrics.
 - `collection.py`: placeholder for *approved* Reddit/YouTube collection, not a functioning scraper.
 - `transformer.py`: placeholder for future transformer training/evaluation.

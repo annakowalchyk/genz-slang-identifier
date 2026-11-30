@@ -1,8 +1,9 @@
 """Tests for keyword matching and preprocessing."""
 
+import pandas as pd
 import pytest
 
-from genz_slang.baseline import KeywordBaseline
+from genz_slang.baseline import KeywordBaseline, load_lexicon
 from genz_slang.preprocessing import normalize_text
 
 
@@ -44,3 +45,20 @@ def test_keyword_matching_normalizes_whitespace() -> None:
     model = KeywordBaseline(["no    cap"])
     assert model.predict_one("no cap") == 1
     assert model.predict_one("no    cap") == 1
+
+
+def test_load_lexicon_accepts_keyword_column(tmp_path) -> None:
+    """Read genz_slang.csv, which names its column 'keyword' instead of 'term'."""
+    path = tmp_path / "genz_slang.csv"
+    pd.DataFrame({"keyword": ["Bet", "cap", None], "description": ["yes", "lie", "x"]}).to_csv(
+        path, index=False
+    )
+    assert load_lexicon(path) == ["Bet", "cap"]
+
+
+def test_load_lexicon_requires_term_column(tmp_path) -> None:
+    """Reject a CSV with neither a 'term' nor a 'keyword' column."""
+    path = tmp_path / "words.csv"
+    pd.DataFrame({"word": ["cap"]}).to_csv(path, index=False)
+    with pytest.raises(ValueError):
+        load_lexicon(path)

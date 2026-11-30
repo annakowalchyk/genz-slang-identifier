@@ -484,3 +484,53 @@ def test_evaluate_transformer_cli_execution(
     scores = json.loads(capsys.readouterr().out)
 
     assert scores == expected_metrics
+
+
+def test_tune_nb_cli(tmp_path, monkeypatch, capsys) -> None:
+    """Report the best settings as train-nb options, grouping folds by video."""
+    csv_path = tmp_path / "train.csv"
+    pd.DataFrame(
+        {
+            "text": ["no cap bro", "lowkey fire", "thank you", "great recipe"] * 5,
+            "label": [1, 1, 0, 0] * 5,
+            "video_id": [f"v{i // 4}" for i in range(20)],
+        }
+    ).to_csv(csv_path, index=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["genz-slang", "tune-nb", "--csv", str(csv_path), "--alphas", "0.1", "0.5"],
+    )
+
+    main()
+    output = json.loads(capsys.readouterr().out)
+
+    assert len(output["all"]) == 2 * 3 * 2
+    assert output["best"] == output["all"][0]
+    assert output["train_nb_options"].startswith("--alpha ")
+
+
+def test_evaluate_nb_cli_saves_predictions(tmp_path, monkeypatch) -> None:
+    """Write per-sentence predictions when --predictions is given."""
+    train_path = tmp_path / "train.csv"
+    model_path = tmp_path / "model.joblib"
+    predictions_path = tmp_path / "predictions.csv"
+    pd.DataFrame({"text": ["no cap", "slay", "thank you", "hello"], "label": [1, 1, 0, 0]}).to_csv(
+        train_path, index=False
+    )
+    for args in [
+        ["train-nb", "--csv", str(train_path), "--output", str(model_path)],
+        [
+            "evaluate-nb",
+            "--csv",
+            str(train_path),
+            "--model",
+            str(model_path),
+            "--predictions",
+            str(predictions_path),
+        ],
+    ]:
+        monkeypatch.setattr(sys, "argv", ["genz-slang", *args])
+        main()
+
+    assert list(pd.read_csv(predictions_path).columns) == ["text", "label", "prediction", "correct"]
