@@ -64,4 +64,3 @@ def test_keep_valid_slang():
 
 def test_keep_non_slang():
     assert needs_review("Thanks for the video!") is False
-
