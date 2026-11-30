@@ -2,8 +2,7 @@
 
 import pytest
 
-from genz_slang.preprocessing import normalize_text
-from genz_slang.preprocessing import needs_review
+from genz_slang.preprocessing import needs_review, normalize_text
 
 
 def test_strip_whitespace():
