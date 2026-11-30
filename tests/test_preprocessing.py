@@ -2,7 +2,7 @@
 
 import pytest
 
-from genz_slang.preprocessing import normalize_text
+from genz_slang.preprocessing import needs_review, normalize_text
 
 
 def test_strip_whitespace():
@@ -32,3 +32,35 @@ def test_empty_string():
 def test_invalid_input():
     with pytest.raises(TypeError):
         normalize_text(123)
+
+
+def test_preserve_emojis():
+    assert normalize_text("She ate 😭🔥") == "She ate 😭🔥"
+
+
+def test_remove_zero_width_space():
+    assert normalize_text("no\u200b cap") == "no cap"
+
+
+def test_preserve_emoji_joiner():
+    assert normalize_text("👩‍💻") == "👩‍💻"
+
+
+def test_review_empty_comment():
+    assert needs_review("") is True
+
+
+def test_review_emoji_only_comment():
+    assert needs_review("💀💀💀") is True
+
+
+def test_review_corrupted_comment():
+    assert needs_review("Hello �") is True
+
+
+def test_keep_valid_slang():
+    assert needs_review("Bro is cooked 💀") is False
+
+
+def test_keep_non_slang():
+    assert needs_review("Thanks for the video!") is False
