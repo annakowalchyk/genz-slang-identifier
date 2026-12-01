@@ -99,6 +99,18 @@ genz-slang evaluate-baseline --csv data/processed/test.csv --lexicon data/raw/sl
 
 The CLI uses Python logging (`--verbose` enables more detail). Metrics display precision, recall, F1 and accuracy. The training command does **not** split data itself; `prepare-data` makes the split once, by video, so every model is trained and tested on the same comments.
 
+### Interactive comment checker
+
+A Streamlit app lets you paste a YouTube comment and see the Naive Bayes verdict and confidence, which dictionary terms it contains (highlighted, with definitions), and which words pushed the model toward slang. It needs the downloaded dictionary and the trained model from the steps above.
+
+```bash
+python -m genz_slang.download_data --prepare
+genz-slang train-nb --csv data/processed/train.csv --output artifacts/naive_bayes.joblib \
+    --alpha 0.25 --ngram-range unigram
+python -m pip install -e '.[app]'
+streamlit run src/genz_slang/app.py
+```
+
 ## Testing and formatting
 
 ```bash
