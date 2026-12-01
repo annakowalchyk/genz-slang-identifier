@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
+
 import gdown
 import pandas as pd
 
@@ -41,8 +42,11 @@ def download_master_sheet(output: str | Path = DEFAULT_OUTPUT) -> Path:
         with urlopen(request, timeout=60) as response:
             # Stream to disk rather than holding a potentially large workbook in memory.
             with tempfile.NamedTemporaryFile(
-                mode="wb", prefix=".master-download-", suffix=".xlsx",
-                dir=destination.parent, delete=False
+                mode="wb",
+                prefix=".master-download-",
+                suffix=".xlsx",
+                dir=destination.parent,
+                delete=False,
             ) as temporary_file:
                 temporary_path = Path(temporary_file.name)
                 while chunk := response.read(1024 * 1024):
@@ -71,10 +75,13 @@ def download_master_sheet(output: str | Path = DEFAULT_OUTPUT) -> Path:
             "Check the Sheet's sharing permissions and link."
         ) from exc
     except URLError as exc:
-        raise RuntimeError("Unable to reach Google Sheets. Check your internet connection.") from exc
+        raise RuntimeError(
+            "Unable to reach Google Sheets. Check your internet connection."
+        ) from exc
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+
 
 def download_dictionary() -> Path:
     """Download the baseline slang dictionary from Google Drive."""
@@ -90,6 +97,7 @@ def download_dictionary() -> Path:
 
     LOGGER.info("Saved slang dictionary to %s", output)
     return output
+
 
 def download_emoji_dictionary() -> Path:
     """Download the emoji dictionary from Google Drive."""
@@ -110,6 +118,7 @@ def download_emoji_dictionary() -> Path:
     LOGGER.info("Saved emoji dictionary to %s", output)
     return output
 
+
 def combine_dictionaries() -> Path:
     """Combine the slang and emoji dictionaries."""
 
@@ -117,10 +126,12 @@ def combine_dictionaries() -> Path:
     emojis = pd.read_csv("data/raw/emoji_dictionary.csv")
 
     # Match the emoji columns to the slang dictionary
-    emojis = emojis.rename(columns={
-        "emoji": "keyword",
-        "Description": "description",
-    })
+    emojis = emojis.rename(
+        columns={
+            "emoji": "keyword",
+            "Description": "description",
+        }
+    )
 
     # Keep only the required columns
     emojis = emojis[["keyword", "description"]]
@@ -140,19 +151,25 @@ def combine_dictionaries() -> Path:
 
     return output
 
+
 def main() -> None:
     """Provide CLI options to download and optionally prepare the dataset."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--output", type=Path, default=DEFAULT_OUTPUT,
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
         help="Where to save the downloaded Excel workbook",
     )
     parser.add_argument(
-        "--prepare", action="store_true",
+        "--prepare",
+        action="store_true",
         help="Run the existing data_prep.prepare_data() after downloading",
     )
     parser.add_argument(
-        "--processed-dir", type=Path, default=Path("data/processed"),
+        "--processed-dir",
+        type=Path,
+        default=Path("data/processed"),
         help="Directory for processed outputs when --prepare is used",
     )
     parser.add_argument("--seed", type=int, default=42, help="Train/test split seed")
