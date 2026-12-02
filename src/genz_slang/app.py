@@ -6,9 +6,10 @@ Run from the repository root after downloading the data and training the model::
 """
 
 import html
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -92,6 +93,7 @@ def word_signals(model, text: str) -> pd.DataFrame:
 st.set_page_config(page_title="Gen-Z Slang Identifier", page_icon="💬", layout="centered")
 st.title("💬 Gen-Z Slang Identifier")
 st.caption("Paste a YouTube comment to check whether it contains Gen-Z slang.")
+
 
 @st.cache_resource
 def prepare_app_resources():
