@@ -7,7 +7,8 @@ Run from the repository root after downloading the data and training the model::
 
 import html
 from pathlib import Path
-
+import subprocess
+import sys
 import pandas as pd
 import streamlit as st
 
@@ -92,14 +93,59 @@ st.set_page_config(page_title="Gen-Z Slang Identifier", page_icon="💬", layout
 st.title("💬 Gen-Z Slang Identifier")
 st.caption("Paste a YouTube comment to check whether it contains Gen-Z slang.")
 
-model, lexicon = load_resources()
-if model is None or lexicon is None:
+@st.cache_resource
+def prepare_app_resources():
+    """Use the project's existing data preparation and NB training code."""
+
+    if not LEXICON_PATH.exists() or not MODEL_PATH.exists():
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "genz_slang.download_data",
+                "--prepare",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+
+    if not MODEL_PATH.exists():
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "genz_slang",
+                "train-nb",
+                "--csv",
+                "data/processed/train.csv",
+                "--output",
+                str(MODEL_PATH),
+                "--alpha",
+                "0.25",
+                "--ngram-range",
+                "unigram",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+
+
+try:
+    with st.spinner("Preparing model and slang dictionary..."):
+        prepare_app_resources()
+except subprocess.CalledProcessError:
     st.error(
-        "Missing model or dictionary. From the repository root, run:\n\n"
-        "`python -m genz_slang.download_data --prepare`\n\n"
-        "`genz-slang train-nb --csv data/processed/train.csv "
-        "--output artifacts/naive_bayes.joblib --alpha 0.25 --ngram-range unigram`"
+        "Could not prepare the model or dictionary. "
+        "Check the Streamlit deployment logs and Google file permissions."
     )
+    st.stop()
+
+model, lexicon = load_resources()
+
+if model is None or lexicon is None:
+    st.error("Model or dictionary is still missing after preparation.")
     st.stop()
 
 if "comment" not in st.session_state:
