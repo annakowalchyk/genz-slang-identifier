@@ -5,6 +5,8 @@
 
 **Live demo:** https://hraacsj9ku7bkut3q6ptae.streamlit.app/#no-gen-z-slang-detected
 
+If live demo fails, try rebooting in the streamlit window.
+
 ## Research question
 
 Can a model identify whether a YouTube comment contains Gen-Z slang? We compare a majority-class baseline, a dictionary-based keyword baseline, bag-of-words Naive Bayes with Lidstone smoothing, and a fine-tuned BERTweet transformer. Every model is scored with precision, recall, and F1 on the slang class, using the same held-out set of 411 hand-labeled comments.
