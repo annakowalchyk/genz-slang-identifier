@@ -6,6 +6,7 @@ Run from the repository root after downloading the data and training the model::
 """
 
 import html
+import logging
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +21,7 @@ from genz_slang.preprocessing import normalize_text
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = ROOT / "artifacts" / "naive_bayes.joblib"
 LEXICON_PATH = ROOT / "data" / "raw" / "combined_dictionary.csv"
+LOGGER = logging.getLogger(__name__)
 
 EXAMPLES = {
     "Slang-heavy": "ngl this song is lowkey goated fr 💀 no cap",
@@ -100,6 +102,7 @@ def prepare_app_resources():
     """Use the project's existing data preparation and NB training code."""
 
     if not LEXICON_PATH.exists() or not MODEL_PATH.exists():
+        LOGGER.info("Model or dictionary missing; downloading and preparing data")
         subprocess.run(
             [
                 sys.executable,
@@ -113,6 +116,7 @@ def prepare_app_resources():
 
     if not MODEL_PATH.exists():
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        LOGGER.info("Training Naive Bayes model for the app")
 
         subprocess.run(
             [
@@ -125,7 +129,7 @@ def prepare_app_resources():
                 "--output",
                 str(MODEL_PATH),
                 "--alpha",
-                "0.25",
+                "0.1",
                 "--ngram-range",
                 "unigram",
             ],
@@ -138,6 +142,7 @@ try:
     with st.spinner("Preparing model and slang dictionary..."):
         prepare_app_resources()
 except subprocess.CalledProcessError:
+    LOGGER.exception("Preparing the model or dictionary failed")
     st.error(
         "Could not prepare the model or dictionary. "
         "Check the Streamlit deployment logs and Google file permissions."

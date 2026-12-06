@@ -1,11 +1,13 @@
 """Transformer-based binary classification for Gen Z slang."""
 
+import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_MODEL_NAME = "vinai/bertweet-base"
 DEFAULT_MAX_LENGTH = 128
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
@@ -228,7 +230,7 @@ def train_transformer(
         average_loss = total_loss / len(dataloader)
         training_losses.append(average_loss)
 
-        print(f"Epoch {epoch + 1}/{config.epochs} - Training loss: {average_loss:.4f}")
+        LOGGER.info("Epoch %d/%d - Training loss: %.4f", epoch + 1, config.epochs, average_loss)
 
     model.eval()
 

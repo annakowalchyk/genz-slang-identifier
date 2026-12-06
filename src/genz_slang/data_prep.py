@@ -1,9 +1,12 @@
 """Turn the team's labeled spreadsheet into clean train and test CSVs."""
 
+import logging
 from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
+
+LOGGER = logging.getLogger(__name__)
 
 # Tabs in Master_file.xlsx that hold labeled comments. COMBINED is not read: it
 # turned unlabeled rows into 0s and does not update when a category tab changes.
@@ -51,6 +54,9 @@ def load_master_file(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     labeled = data[is_valid].copy()
     labeled["label"] = labeled["label"].astype(int)
     needs_label = data[~is_valid]
+    LOGGER.info("Loaded %d labeled comments from %d tabs", len(labeled), len(CATEGORY_SHEETS))
+    if len(needs_label):
+        LOGGER.warning("%d comments have a blank or invalid label", len(needs_label))
     return (
         labeled[OUTPUT_COLUMNS].reset_index(drop=True),
         needs_label[OUTPUT_COLUMNS].reset_index(drop=True),
@@ -68,10 +74,16 @@ def split_by_video(frame: pd.DataFrame, seed: int = 42) -> tuple[pd.DataFrame, p
         raise ValueError("Splitting by video requires at least five videos")
     folds = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
     train_rows, test_rows = next(folds.split(frame, frame["label"], groups=frame["video_id"]))
-    return (
-        frame.iloc[train_rows].reset_index(drop=True),
-        frame.iloc[test_rows].reset_index(drop=True),
+    train = frame.iloc[train_rows].reset_index(drop=True)
+    test = frame.iloc[test_rows].reset_index(drop=True)
+    LOGGER.info(
+        "Split by video: %d train comments (%d videos), %d test comments (%d videos)",
+        len(train),
+        train["video_id"].nunique(),
+        len(test),
+        test["video_id"].nunique(),
     )
+    return train, test
 
 
 def prepare_data(
@@ -91,6 +103,7 @@ def prepare_data(
     test.to_csv(output_dir / "test.csv", index=False)
     if len(needs_label):
         needs_label.to_csv(output_dir / "needs_label.csv", index=False)
+    LOGGER.info("Wrote processed CSVs to %s", output_dir)
 
     return {
         "labeled": len(labeled),

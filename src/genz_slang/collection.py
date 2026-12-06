@@ -10,10 +10,6 @@ from dotenv import load_dotenv
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(levelname)s: %(message)s",
-)
 logger = logging.getLogger(__name__)
 
 
@@ -143,6 +139,11 @@ def main():
     )
 
     args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(levelname)s: %(message)s",
+    )
 
     if args.max_per_video < 1:
         parser.error("--max-per-video must be positive")

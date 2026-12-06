@@ -1,5 +1,6 @@
 """Consistent metrics for both baseline and statistical classifiers."""
 
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -10,6 +11,8 @@ from sklearn.metrics import (
     f1_score,
     precision_recall_fscore_support,
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 def load_labeled_csv(path: str) -> tuple[list[str], list[int]]:
@@ -22,6 +25,7 @@ def load_labeled_csv(path: str) -> tuple[list[str], list[int]]:
     labels = pd.to_numeric(frame["label"], errors="raise")
     if not labels.isin([0, 1]).all():
         raise ValueError("Labels must be exactly zero or one")
+    LOGGER.info("Loaded %d labeled rows from %s (%d slang)", len(frame), path, int(labels.sum()))
     return frame["text"].astype(str).tolist(), labels.astype(int).tolist()
 
 
@@ -34,6 +38,7 @@ def save_predictions(
     frame = pd.DataFrame({"text": texts, "label": labels, "prediction": predictions})
     frame["correct"] = frame["label"] == frame["prediction"]
     frame.to_csv(path, index=False)
+    LOGGER.info("Saved %d predictions to %s", len(frame), path)
 
 
 def binary_metrics(true_labels: list[int], predictions: list[int]) -> dict[str, float]:

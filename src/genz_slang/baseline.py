@@ -1,11 +1,14 @@
 """Dictionary keyword-matching baseline for sentence-level classification."""
 
+import logging
 import re
 from pathlib import Path
 
 import pandas as pd
 
 from genz_slang.preprocessing import normalize_text
+
+LOGGER = logging.getLogger(__name__)
 
 
 def load_lexicon(path: str | Path) -> list[str]:
@@ -17,7 +20,9 @@ def load_lexicon(path: str | Path) -> list[str]:
     column = "term" if "term" in frame.columns else "keyword"
     if column not in frame.columns:
         raise ValueError("Lexicon CSV must contain a 'term' or 'keyword' column")
-    return sorted({str(t).strip() for t in frame[column].dropna() if str(t).strip()})
+    terms = sorted({str(t).strip() for t in frame[column].dropna() if str(t).strip()})
+    LOGGER.info("Loaded %d dictionary terms from %s", len(terms), path)
+    return terms
 
 
 class KeywordBaseline:
