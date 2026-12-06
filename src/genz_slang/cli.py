@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Define supported CLI commands and required arguments."""
     parser = argparse.ArgumentParser(prog="genz-slang", description="Gen-Z slang NLP project")
     parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
+    parser.add_argument("--log-file", type=Path, help="Also write log messages to this file")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="Display starter implementation status")
     prep = sub.add_parser(
@@ -112,11 +113,25 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def configure_logging(verbose: bool = False, log_file: Path | None = None) -> None:
+    """Send log messages to the terminal and, optionally, to a log file."""
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if log_file is not None:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        handlers=handlers,
+        force=True,
+    )
+
+
 def main() -> None:
     """Parse arguments, run an implemented experiment, and print machine-readable output."""
     parser = build_parser()
     args = parser.parse_args()
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO)
+    configure_logging(verbose=args.verbose, log_file=args.log_file)
 
     if args.command == "status":
         print("Implemented: keyword baseline, majority baseline, Naive Bayes, transformer.")
@@ -185,7 +200,6 @@ def main() -> None:
         )
 
         save_model(model, args.output)
-        LOGGER.info("Saved trained model to %s", args.output)
         LOGGER.info("Strongest slang signals: %s", ", ".join(top_slang_features(model)))
 
     elif args.command == "evaluate-nb":

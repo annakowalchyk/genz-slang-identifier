@@ -534,3 +534,32 @@ def test_evaluate_nb_cli_saves_predictions(tmp_path, monkeypatch) -> None:
         main()
 
     assert list(pd.read_csv(predictions_path).columns) == ["text", "label", "prediction", "correct"]
+
+
+def test_log_file_option(tmp_path, monkeypatch) -> None:
+    """Write log messages to the file given with --log-file."""
+    train_path = tmp_path / "train.csv"
+    log_path = tmp_path / "logs" / "run.log"
+    pd.DataFrame({"text": ["no cap", "slay", "thank you", "hello"], "label": [1, 1, 0, 0]}).to_csv(
+        train_path, index=False
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "genz-slang",
+            "--log-file",
+            str(log_path),
+            "train-nb",
+            "--csv",
+            str(train_path),
+            "--output",
+            str(tmp_path / "model.joblib"),
+        ],
+    )
+
+    main()
+
+    log_text = log_path.read_text(encoding="utf-8")
+    assert "Saved Naive Bayes model" in log_text
+    assert "Strongest slang signals" in log_text

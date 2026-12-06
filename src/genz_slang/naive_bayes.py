@@ -1,6 +1,7 @@
 """Bag-of-words Multinomial Naive Bayes implementation."""
 
 import itertools
+import logging
 import math
 import re
 from pathlib import Path
@@ -18,6 +19,7 @@ from genz_slang.preprocessing import normalize_text
 # Settings compared by tune_naive_bayes; the names match the train-nb CLI options
 DEFAULT_ALPHAS = (0.01, 0.05, 0.1, 0.25, 0.5, 1.0)
 NGRAM_OPTIONS = {"unigram": (1, 1), "bigram": (2, 2), "both": (1, 2)}
+LOGGER = logging.getLogger(__name__)
 
 
 def preprocess_for_nb(text: str) -> str:
@@ -75,6 +77,15 @@ def train_naive_bayes(
     )
 
     model.fit(texts, labels)
+    LOGGER.debug(
+        "Trained Naive Bayes on %d texts (alpha=%s, ngram_range=%s, fit_prior=%s), "
+        "vocabulary size %d",
+        len(texts),
+        alpha,
+        ngram_range,
+        fit_prior,
+        len(model.named_steps["counts"].vocabulary_),
+    )
     return model
 
 
@@ -102,6 +113,12 @@ def tune_naive_bayes(
     else:
         splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     folds = list(splitter.split(texts, labels, groups=groups))
+    LOGGER.info(
+        "Comparing %d Naive Bayes settings with %d-fold cross-validation (%s)",
+        len(alphas) * len(ngram_names) * 2,
+        n_splits,
+        "grouped" if groups is not None else "ungrouped",
+    )
 
     results = []
     for alpha, ngram_name, fit_prior in itertools.product(alphas, ngram_names, (True, False)):
@@ -152,8 +169,10 @@ def save_model(model: Pipeline, path: str | Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, path)
+    LOGGER.info("Saved Naive Bayes model to %s", path)
 
 
 def load_model(path: str | Path) -> Pipeline:
     """Load a trusted model created by this project; never load untrusted joblib files."""
+    LOGGER.info("Loading Naive Bayes model from %s", path)
     return joblib.load(path)

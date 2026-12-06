@@ -11,6 +11,7 @@ build/
 dist/
 .ipynb_checkpoints/
 artifacts/
+logs/
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*

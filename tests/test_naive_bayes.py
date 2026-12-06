@@ -1,5 +1,7 @@
 """Tests for fitting, configuring, and persisting the Naive Bayes model."""
 
+import logging
+
 import numpy as np
 import pytest
 
@@ -192,3 +194,12 @@ def test_top_slang_features() -> None:
     model = train_naive_bayes(texts, [1, 1, 1, 0, 0, 0], alpha=0.1)
     assert top_slang_features(model, n=1) == ["bro"]
     assert "nice" not in top_slang_features(model, n=5, min_count=1)
+
+
+def test_save_model_logs_path(tmp_path, caplog) -> None:
+    """Log where the trained model is saved."""
+    model = train_naive_bayes(["no cap", "thank you"], [1, 0])
+    location = tmp_path / "model.joblib"
+    with caplog.at_level(logging.INFO, logger="genz_slang.naive_bayes"):
+        save_model(model, location)
+    assert str(location) in caplog.text

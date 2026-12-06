@@ -1,5 +1,7 @@
 """Tests for keyword matching and preprocessing."""
 
+import logging
+
 import pandas as pd
 import pytest
 
@@ -62,3 +64,12 @@ def test_load_lexicon_requires_term_column(tmp_path) -> None:
     pd.DataFrame({"word": ["cap"]}).to_csv(path, index=False)
     with pytest.raises(ValueError):
         load_lexicon(path)
+
+
+def test_load_lexicon_logs_term_count(tmp_path, caplog) -> None:
+    """Log how many dictionary terms were loaded."""
+    path = tmp_path / "lexicon.csv"
+    pd.DataFrame({"term": ["no cap", "slay", "fr"]}).to_csv(path, index=False)
+    with caplog.at_level(logging.INFO, logger="genz_slang.baseline"):
+        load_lexicon(path)
+    assert "Loaded 3 dictionary terms" in caplog.text
