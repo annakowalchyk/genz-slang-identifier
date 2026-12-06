@@ -129,7 +129,7 @@ def prepare_app_resources():
                 "--output",
                 str(MODEL_PATH),
                 "--alpha",
-                "0.25",
+                "0.1",
                 "--ngram-range",
                 "unigram",
             ],

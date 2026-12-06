@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
     parser.add_argument("--log-file", type=Path, help="Also write log messages to this file")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("status", help="Display starter implementation status")
+    sub.add_parser("status", help="Display implementation status")
     prep = sub.add_parser(
         "prepare-data", help="Clean Master_file.xlsx and split it into train/test CSVs by video"
     )
@@ -135,8 +135,8 @@ def main() -> None:
 
     if args.command == "status":
         print("Implemented: keyword baseline, majority baseline, Naive Bayes, transformer.")
-        print("Available: preprocessing, evaluation metrics, and CLI experiments.")
-        print("Pending: finalized labeled dataset and final model experiments.")
+        print("Available: data preparation, evaluation metrics, and CLI experiments.")
+        print("See the README for the full workflow to reproduce the reported results.")
 
     elif args.command == "prepare-data":
         counts = prepare_data(args.xlsx, args.output_dir, seed=args.seed)

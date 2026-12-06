@@ -18,7 +18,7 @@ from genz_slang.transformer import (
 
 
 def test_status_command_parses() -> None:
-    """Recognize the starter status subcommand."""
+    """Recognize the status subcommand."""
     assert build_parser().parse_args(["status"]).command == "status"
 
 
