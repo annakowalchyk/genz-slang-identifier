@@ -84,6 +84,8 @@ def test_transformer_config_invalid_values(kwargs):
 
 def test_load_bertweet_tokenizer():
     """Verify that BERTweet uses its required tokenizer settings."""
+    pytest.importorskip("transformers")
+
     with patch("transformers.AutoTokenizer.from_pretrained") as mock_load:
         tokenizer = load_tokenizer()
 
@@ -98,6 +100,8 @@ def test_load_bertweet_tokenizer():
 
 def test_load_alternative_tokenizer():
     """Verify support for alternative pretrained models."""
+    pytest.importorskip("transformers")
+
     with patch("transformers.AutoTokenizer.from_pretrained") as mock_load:
         tokenizer = load_tokenizer("roberta-base")
 
@@ -164,6 +168,8 @@ def test_tokenize_texts_invalid_max_length():
 
 def test_get_device_cuda():
     """Verify that CUDA is prioritized when available."""
+    pytest.importorskip("torch")
+
     with (
         patch("torch.cuda.is_available", return_value=True),
         patch("torch.backends.mps.is_available", return_value=True),
@@ -173,6 +179,8 @@ def test_get_device_cuda():
 
 def test_get_device_mps():
     """Verify that MPS is selected when CUDA is unavailable."""
+    pytest.importorskip("torch")
+
     with (
         patch("torch.cuda.is_available", return_value=False),
         patch("torch.backends.mps.is_available", return_value=True),
@@ -182,6 +190,8 @@ def test_get_device_mps():
 
 def test_get_device_cpu():
     """Verify that CPU is selected when GPUs are unavailable."""
+    pytest.importorskip("torch")
+
     with (
         patch("torch.cuda.is_available", return_value=False),
         patch("torch.backends.mps.is_available", return_value=False),
@@ -191,6 +201,8 @@ def test_get_device_cpu():
 
 def test_load_transformer_model():
     """Verify that BERTweet is configured for binary classification."""
+    pytest.importorskip("transformers")
+
     with patch("transformers.AutoModelForSequenceClassification.from_pretrained") as mock_load:
         model = load_transformer_model()
 
@@ -206,6 +218,8 @@ def test_load_transformer_model():
 
 def test_load_alternative_transformer_model():
     """Verify that alternative pretrained models are supported."""
+    pytest.importorskip("transformers")
+
     with patch("transformers.AutoModelForSequenceClassification.from_pretrained") as mock_load:
         model = load_transformer_model("roberta-base")
 
@@ -221,6 +235,8 @@ def test_load_alternative_transformer_model():
 
 def test_compute_class_weights_balanced():
     """Verify equal weights for balanced classes."""
+    pytest.importorskip("torch")
+
     weights = compute_class_weights([0, 0, 1, 1])
 
     assert weights.tolist() == pytest.approx([1.0, 1.0])
@@ -228,6 +244,8 @@ def test_compute_class_weights_balanced():
 
 def test_compute_class_weights_imbalanced():
     """Verify larger weights for the minority slang class."""
+    pytest.importorskip("torch")
+
     labels = [0] * 90 + [1] * 10
     weights = compute_class_weights(labels)
 
@@ -237,6 +255,8 @@ def test_compute_class_weights_imbalanced():
 
 def test_compute_class_weights_reverse_imbalance():
     """Verify weighting when non-slang is the minority class."""
+    pytest.importorskip("torch")
+
     labels = [0] * 10 + [1] * 90
     weights = compute_class_weights(labels)
 
@@ -246,18 +266,24 @@ def test_compute_class_weights_reverse_imbalance():
 
 def test_compute_class_weights_empty_labels():
     """Verify that empty labels are rejected."""
+    pytest.importorskip("torch")
+
     with pytest.raises(ValueError, match="Labels must not be empty"):
         compute_class_weights([])
 
 
 def test_compute_class_weights_single_class():
     """Verify that both binary classes are required."""
+    pytest.importorskip("torch")
+
     with pytest.raises(ValueError, match="requires both binary classes"):
         compute_class_weights([0, 0, 0])
 
 
 def test_compute_class_weights_invalid_labels():
     """Verify that nonbinary labels are rejected."""
+    pytest.importorskip("torch")
+
     with pytest.raises(ValueError, match="requires both binary classes"):
         compute_class_weights([0, 1, 2])
 
@@ -272,11 +298,13 @@ def test_train_transformer(use_class_weights):
         """Lightweight substitute for a pretrained transformer."""
 
         def __init__(self):
+            """Create a single linear layer as the classifier."""
             super().__init__()
             self.config = SimpleNamespace()
             self.classifier = torch.nn.Linear(3, 2)
 
         def forward(self, input_ids, attention_mask):
+            """Return logits computed from the masked input IDs."""
             features = input_ids.float() * attention_mask.float()
             return SimpleNamespace(logits=self.classifier(features))
 

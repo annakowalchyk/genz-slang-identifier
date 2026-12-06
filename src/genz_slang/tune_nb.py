@@ -9,6 +9,7 @@ from sklearn.pipeline import Pipeline
 
 
 def main():
+    """Grid-search the Naive Bayes alpha on the training split and print the results."""
     train = pd.read_csv("data/processed/train.csv")
 
     X = train["text"].fillna("")
