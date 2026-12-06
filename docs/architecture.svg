@@ -1,29 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="810" height="450" viewBox="0 0 810 450">
-<rect width="810" height="450" rx="14" fill="#f8fafc"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500">
+<rect width="900" height="500" rx="14" fill="#f8fafc"/>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748b"/></marker></defs>
-<path d="M400 72 L400 125" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M260 151 L280 151" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M540 151 L520 151" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M170 177 L148 246" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M400 177 L400 246" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M640 177 L650 246" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M148 298 L350 363" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M400 298 L400 363" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<path d="M650 298 L450 363" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-<rect x="280" y="24" width="240" height="48" rx="9" fill="#1e3a5f"/>
-<text x="400.0" y="53.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">CLI / user</text>
-<rect x="25" y="125" width="235" height="52" rx="9" fill="#5a7088"/>
-<text x="142.5" y="156.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Data collection (pending)</text>
-<rect x="280" y="125" width="240" height="52" rx="9" fill="#1e3a5f"/>
-<text x="400.0" y="156.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Preprocessing + labels</text>
-<rect x="540" y="125" width="245" height="52" rx="9" fill="#5a7088"/>
-<text x="662.5" y="156.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Reference slang dictionary</text>
-<rect x="45" y="246" width="205" height="52" rx="9" fill="#176968"/>
-<text x="147.5" y="277.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Keyword baseline</text>
-<rect x="298" y="246" width="205" height="52" rx="9" fill="#176968"/>
-<text x="400.5" y="277.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Naive Bayes</text>
-<rect x="550" y="246" width="205" height="52" rx="9" fill="#777777"/>
-<text x="652.5" y="277.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Transformer (pending)</text>
-<rect x="280" y="363" width="240" height="52" rx="9" fill="#1e3a5f"/>
-<text x="400.0" y="394.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Evaluation + metrics</text>
+<path d="M630 126 L570 126" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M330 126 L270 126" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M150 152 L150 200" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M230 152 L390 200" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M150 252 L150 300" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M390 252 L230 300" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M450 252 L450 300" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M510 252 L670 300" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M750 252 L750 300" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M230 352 L390 400" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M450 352 L450 400" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M670 352 L510 400" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M800 352 L800 476 L150 476 L150 452" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M30 226 L14 226 L14 426 L30 426" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="30" y="20" width="840" height="44" rx="9" fill="#1e3a5f"/>
+<text x="450.0" y="39.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">CLI: genz-slang</text>
+<text x="450.0" y="56.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">cli.py runs each step: prepare-data, tune-nb, train-*, evaluate-*</text>
+<rect x="30" y="100" width="240" height="52" rx="9" fill="#5a7088"/>
+<text x="150.0" y="123.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Download data</text>
+<text x="150.0" y="140.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">download_data.py</text>
+<rect x="330" y="100" width="240" height="52" rx="9" fill="#5a7088"/>
+<text x="450.0" y="123.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Labeled comments + dictionaries</text>
+<text x="450.0" y="140.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">Google Sheet / Google Drive</text>
+<rect x="630" y="100" width="240" height="52" rx="9" fill="#5a7088"/>
+<text x="750.0" y="123.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">YouTube comment collection</text>
+<text x="750.0" y="140.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">collection.py (YouTube API)</text>
+<rect x="30" y="200" width="240" height="52" rx="9" fill="#5a7088"/>
+<text x="150.0" y="223.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Slang + emoji dictionary</text>
+<text x="150.0" y="240.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">combined_dictionary.csv</text>
+<rect x="330" y="200" width="240" height="52" rx="9" fill="#1e3a5f"/>
+<text x="450.0" y="223.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Clean + split by video</text>
+<text x="450.0" y="240.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">data_prep.py</text>
+<rect x="630" y="200" width="240" height="52" rx="9" fill="#1e3a5f"/>
+<text x="750.0" y="223.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Text normalization</text>
+<text x="750.0" y="240.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">preprocessing.py</text>
+<rect x="30" y="300" width="240" height="52" rx="9" fill="#176968"/>
+<text x="150.0" y="323.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Keyword baseline</text>
+<text x="150.0" y="340.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">baseline.py</text>
+<rect x="330" y="300" width="240" height="52" rx="9" fill="#176968"/>
+<text x="450.0" y="323.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">BERTweet transformer</text>
+<text x="450.0" y="340.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">transformer.py</text>
+<rect x="630" y="300" width="240" height="52" rx="9" fill="#176968"/>
+<text x="750.0" y="323.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Naive Bayes</text>
+<text x="750.0" y="340.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">naive_bayes.py</text>
+<rect x="30" y="400" width="240" height="52" rx="9" fill="#1e3a5f"/>
+<text x="150.0" y="423.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Streamlit comment checker</text>
+<text x="150.0" y="440.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">app.py</text>
+<rect x="330" y="400" width="240" height="52" rx="9" fill="#1e3a5f"/>
+<text x="450.0" y="423.0" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" font-weight="600" fill="white">Evaluation + metrics</text>
+<text x="450.0" y="440.0" text-anchor="middle" font-size="11.5" font-family="Arial, sans-serif" fill="white" fill-opacity="0.85">evaluation.py</text>
 </svg>
