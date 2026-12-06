@@ -3,11 +3,20 @@
 **DSAN 5400 final project**  
 **Team:** Laura Carbaugh, Nina Dukic, Anna Kowalchyk, Eamon Maloney
 
+**Live demo:** _TODO: paste the Streamlit Cloud link here_
+
 ## Research question
 
-Can a model identify whether a sentence contains Gen-Z slang? We plan to compare a dictionary-based keyword baseline, bag-of-words Naive Bayes with Lidstone smoothing, and a transformer classifier. We will report precision, recall, and F1 on the same held-out set of manually labeled sentences.
+Can a model identify whether a YouTube comment contains Gen-Z slang? We compare a majority-class baseline, a dictionary-based keyword baseline, bag-of-words Naive Bayes with Lidstone smoothing, and a fine-tuned BERTweet transformer. Every model is scored with precision, recall, and F1 on the slang class, using the same held-out set of 411 hand-labeled comments.
 
-**Project status:** The package, a usable dictionary baseline, a Naive Bayes training/evaluation workflow, tests, logging, and CLI are provided as a **starter**. Data collection, annotation, the transformer experiment, analysis, and final results are **not yet complete**. No real data or experimental scores are included.
+## What the package does
+
+`genz_slang` is a Python package with a command-line interface (`genz-slang`) that runs the whole experiment:
+
+1. **Downloads** the team's 2,000 hand-labeled YouTube comments and the slang/emoji dictionaries from Google Drive.
+2. **Cleans and splits** the comments into train and test sets, keeping every video entirely on one side so models are tested on videos they have never seen.
+3. **Trains and evaluates** four approaches, from a simple word list to a transformer, with the same metrics.
+4. **Demonstrates** the trained Naive Bayes model in a Streamlit app where you paste a comment and see which words signal slang.
 
 ## Architecture
 
@@ -15,36 +24,53 @@ Can a model identify whether a sentence contains Gen-Z slang? We plan to compare
 
 Editable source: [`docs/architecture.drawio`](docs/architecture.drawio), compatible with [draw.io](https://app.diagrams.net/).
 
+Data flows from top to bottom. `download_data.py` fetches the labeled comments and dictionaries, `data_prep.py` splits the comments by video, the three models train on the training split, and `evaluation.py` scores them all on the test split. The CLI (`cli.py`) runs each step, and the Streamlit app (`app.py`) reuses the trained Naive Bayes model and the dictionary.
+
 ## Setup
 
-Requirements: Git, Conda (recommended), Python 3.11 or 3.12. Clone the GitHub repository after your team creates it:
+Requirements: Git, Conda (recommended), Python 3.11 or 3.12.
 
 ```bash
-git clone https://github.com/YOUR-ACCOUNT/genz-slang-identifier.git
+git clone https://github.com/annakowalchyk/genz-slang-identifier.git
 cd genz-slang-identifier
 conda env create -f environment.yml
 conda activate genz-slang
-python -m pip install -e .
 ```
 
-Alternatively, in an activated compatible Python environment, run `python -m pip install -e '.[dev]'`.
+The environment installs the package with its test (`dev`) and Streamlit (`app`) extras. The transformer needs PyTorch and Hugging Face Transformers, which are large, so they are a separate extra:
+
+```bash
+python -m pip install -e '.[transformer]'
+```
+
+Alternatively, in an activated compatible Python environment, run `python -m pip install -e '.[dev,app,transformer]'`.
 
 ## Data access and provenance
 
-The proposal calls for (a) a Gen-Z slang and emoji dictionary and (b) around 1,000 manually reviewed sentences, initially from Reddit and otherwise via the YouTube API. **These datasets are not bundled.** Follow relevant API permissions, platform terms, and institutional research requirements; do not commit API keys, personally identifying details, or raw comments without authorization.
+**Data is not stored in this repository.** The labeled comments and both dictionaries are shared on Google Drive, and the package downloads them:
 
-Place the reference dictionary locally in `data/raw/` as a CSV containing a `term` column. The Gen-Z Slang Dataset's `genz_slang.csv`, which names the column `keyword`, also works as is. Do not confuse the dictionary with the labeled sentence dataset.
+```bash
+python -m genz_slang.download_data --prepare
+```
 
-The team labels comments in `Master_file.xlsx` (one tab per video category). Put it in `data/raw/` and run `genz-slang prepare-data` (see below) to create `data/processed/labeled_sentences.csv`, `train.csv` and `test.csv`. A labeled sentence CSV has these columns:
+This saves `Master_file.xlsx`, `slang_dictionary.csv`, and `emoji_dictionary.csv` in `data/raw/`, merges the two dictionaries into `combined_dictionary.csv`, and runs `prepare-data` to write `labeled_sentences.csv`, `train.csv`, and `test.csv` to `data/processed/`. Both folders are excluded by `.gitignore`.
+
+| Dataset | Size |
+|---|---|
+| Labeled comments | 2,000 from 41 videos in 5 categories (14.3% contain slang) |
+| Train split | 1,589 comments from 33 videos |
+| Test split | 411 comments from 8 videos (59 contain slang) |
+| Combined dictionary | 218 entries (145 slang terms, 73 emojis) |
+
+The comments were collected with the YouTube Data API (`collection.py`, which needs a `YOUTUBE_API_KEY` in a local `.env` file) and labeled by the team in `Master_file.xlsx`, one tab per video category. A labeled comment has these columns:
 
 | column | meaning |
 |---|---|
-| `text` | sentence/comment text |
+| `text` | comment text |
 | `label` | `1` = Gen-Z slang present, `0` = absent |
+| `video_id`, `category`, `comment_id` | provenance, used to split by video |
 
-Optional provenance columns can include `source` and a privacy-reviewed source ID. Split by source/video/user as appropriate to prevent near-duplicate leakage, and reserve a held-out test set before tuning.
-
-Data is excluded by `.gitignore` except `.gitkeep` placeholders. Arrange a permission-compliant download or authorized cloud location before declaring the experiments reproducible; document source URLs, version/date, permissions, and any preprocessing.
+Sources, links, and dataset details are in [`docs/data_sources.md`](docs/data_sources.md). TODO: document how videos were selected, when comments were collected, and where the dictionaries originally came from.
 
 ## Command-line interface
 
@@ -56,60 +82,106 @@ To check package operation:
 genz-slang status
 ```
 
-To make a dictionary prediction, supply a **real, locally obtained** dictionary file containing a `term` column:
+To check a single sentence against the dictionary:
 
 ```bash
-genz-slang predict-baseline --text "That song is lowkey amazing" --lexicon data/raw/slang_dictionary.csv
+genz-slang predict-baseline --text "That song is lowkey amazing" --lexicon data/raw/combined_dictionary.csv
 ```
 
-To evaluate dictionary matching on a CSV of manually labeled sentences:
+### Reproducing the results
 
-```bash
-genz-slang evaluate-baseline --csv data/processed/test.csv --lexicon data/raw/slang_dictionary.csv
-```
+Run these from the repository root, in order. Every command prints its metrics as JSON.
 
-### Naive Bayes experiment
-
-1. **Prepare the data.** Reads the five category tabs of `Master_file.xlsx` (not COMBINED), repairs garbled characters, and sets aside rows whose label is blank or not 0/1 in `needs_label.csv`. It then holds out about 20% of comments as the test set, keeping every video entirely in train or entirely in test so the model is tested on videos it has never seen. `--seed` (default 42) fixes the split.
+1. **Download and prepare the data.** Reads the five category tabs of `Master_file.xlsx` (not COMBINED), repairs garbled characters, and sets aside rows whose label is blank or not 0/1 in `needs_label.csv`. It then holds out about 20% of comments as the test set, keeping every video entirely in train or entirely in test. `--seed` (default 42) fixes the split.
 
    ```bash
-   genz-slang prepare-data --xlsx data/raw/Master_file.xlsx
+   python -m genz_slang.download_data --prepare
    ```
 
-2. **Choose settings on the training split only.** Compares alpha (0.01 to 1.0), n-grams (unigram, bigram, both) and learned vs. uniform priors with 5-fold cross-validation, grouping folds by `video_id`. It prints every setting's mean F1 and the best one as ready-to-use `train-nb` options. The test split is not touched.
+2. **Baselines.** The majority-class baseline always predicts "no slang". The keyword baseline predicts slang when any dictionary term or emoji appears, matched on word boundaries.
 
    ```bash
-   genz-slang tune-nb --csv data/processed/train.csv
+   genz-slang evaluate-majority --train-csv data/processed/train.csv \
+       --test-csv data/processed/test.csv
+   genz-slang evaluate-baseline --csv data/processed/test.csv \
+       --lexicon data/raw/combined_dictionary.csv --predictions artifacts/baseline_predictions.csv
+   genz-slang evaluate-baseline --csv data/processed/test.csv \
+       --lexicon data/raw/slang_dictionary.csv
    ```
 
-3. **Train with the chosen settings, then evaluate once on the test split.** Training logs the words that most strongly signal slang. `--predictions` saves each test sentence with its prediction for error analysis.
+   The last command repeats the baseline with the text-only dictionary, to measure the effect of including emojis.
+
+3. **Naive Bayes.** Choose the smoothing parameter alpha on the training split only, using 5-fold cross-validation grouped by `video_id`. The test split is not touched. Alpha = 0.1 had the best mean F1 (0.439).
+
+   ```bash
+   python -m genz_slang.tune_nb
+   ```
+
+   Then train with that alpha and evaluate once on the test split. Training logs the words that most strongly signal slang, and `--predictions` saves each test comment with its prediction for error analysis.
 
    ```bash
    genz-slang train-nb --csv data/processed/train.csv --output artifacts/naive_bayes.joblib \
-       --alpha 0.25 --ngram-range unigram --uniform-prior
+       --alpha 0.1
    genz-slang evaluate-nb --csv data/processed/test.csv --model artifacts/naive_bayes.joblib \
        --predictions artifacts/nb_predictions.csv
-   genz-slang evaluate-baseline --csv data/processed/test.csv --lexicon data/raw/genz_slang.csv \
-       --predictions artifacts/baseline_predictions.csv
-   genz-slang evaluate-majority --train-csv data/processed/train.csv \
-       --test-csv data/processed/test.csv
    ```
 
-   Replace the `train-nb` options with the `train_nb_options` that `tune-nb` prints if the data changes.
+   `genz-slang tune-nb --csv data/processed/train.csv` runs a wider search that also compares n-grams and class priors.
 
-The CLI uses Python logging (`--verbose` enables more detail). Metrics display precision, recall, F1 and accuracy. The training command does **not** split data itself; `prepare-data` makes the split once, by video, so every model is trained and tested on the same comments.
+4. **Transformer.** Fine-tunes `vinai/bertweet-base`, a transformer pretrained on tweets, for 3 epochs (learning rate 2e-5, batch size 8, max length 128, seed 42). A GPU is recommended; on a CPU, training takes much longer. Results can vary slightly across hardware.
 
-### Interactive comment checker
+   ```bash
+   genz-slang train-transformer --csv data/processed/train.csv --output artifacts/transformer
+   genz-slang evaluate-transformer --csv data/processed/test.csv --model artifacts/transformer
+   ```
 
-A Streamlit app lets you paste a YouTube comment and see the Naive Bayes verdict and confidence, which dictionary terms it contains (highlighted, with definitions), and which words pushed the model toward slang. It needs the downloaded dictionary and the trained model from the steps above.
+   `--class-weights` weights the loss toward the rarer slang class. The results below use the defaults.
+
+The training commands do **not** split data themselves; `prepare-data` makes the split once, by video, so every model is trained and tested on the same comments.
+
+## Results
+
+Scores on the 411-comment test set (59 contain slang). Precision, recall, and F1 are for the slang class.
+
+| Model | Precision | Recall | F1 | Accuracy | Macro F1 |
+|---|---|---|---|---|---|
+| Majority class | 0.000 | 0.000 | 0.000 | 0.856 | 0.461 |
+| Keyword baseline (text-only dictionary) | 0.375 | 0.153 | 0.217 | 0.842 | 0.564 |
+| Keyword baseline (text + emoji dictionary) | 0.286 | 0.203 | 0.238 | 0.813 | 0.565 |
+| Naive Bayes (alpha = 0.1) | 0.517 | 0.508 | 0.513 | 0.861 | 0.716 |
+| **BERTweet transformer** | **0.778** | **0.593** | **0.673** | **0.917** | **0.813** |
+
+| Model | Slang found (of 59) | Slang missed | False alarms (of 352) |
+|---|---|---|---|
+| Keyword baseline (text + emoji) | 12 | 47 | 30 |
+| Naive Bayes | 30 | 29 | 28 |
+| BERTweet transformer | 35 | 24 | 10 |
+
+**Key findings**
+
+- **Accuracy is misleading here.** Only 14% of comments contain slang, so always predicting "no slang" is 85.6% accurate but finds nothing. F1 on the slang class is the main metric.
+- **A fixed dictionary struggles.** Words and emojis such as "cap" or 💀 have ordinary meanings too, and new slang is missing from the list. Adding emojis found 3 more slang comments but caused 15 more false alarms.
+- **Learning from labeled data helps.** Naive Bayes more than doubles the dictionary's F1 (0.238 to 0.513). Its strongest slang signals include *bro*, *wtf*, *tf*, *unc*, *💀*, *ngl*, *fr*, and *goated*; *bro*, *wtf*, *tf*, *unc*, and *goated* are not in the dictionary. It also picks up incidental words such as *she's*.
+- **Context matters most.** BERTweet reads words in context rather than as a bag of words, and has the best precision, recall, and F1. It still misses 24 of the 59 slang comments.
+
+## Interactive comment checker
+
+A Streamlit app lets you paste a YouTube comment and see the Naive Bayes verdict and confidence, which dictionary terms it contains (highlighted, with definitions), and which words pushed the model toward slang. If the data or model is missing, the app downloads the data and trains the model itself on first launch.
 
 ```bash
-python -m genz_slang.download_data --prepare
-genz-slang train-nb --csv data/processed/train.csv --output artifacts/naive_bayes.joblib \
-    --alpha 0.25 --ngram-range unigram
-python -m pip install -e '.[app]'
 streamlit run src/genz_slang/app.py
 ```
+
+## Logging
+
+Every module logs through Python's `logging` module. The CLI shows `INFO` messages by default; `--verbose` adds `DEBUG` detail, and `--log-file` also saves the messages to a file. Both options go **before** the subcommand:
+
+```bash
+genz-slang --verbose --log-file logs/run.log train-nb --csv data/processed/train.csv \
+    --output artifacts/naive_bayes.joblib --alpha 0.1
+```
+
+Log messages go to standard error and results go to standard output, so the JSON metrics can be saved without log lines mixed in. `logs/` is excluded by `.gitignore`.
 
 ## Testing and formatting
 
@@ -119,25 +191,26 @@ ruff check .
 ruff format --check .
 ```
 
-CI runs these checks on pull requests and pushes. Each function/class should retain an explanatory docstring, and new logic should receive tests.
+CI runs these checks on pull requests and pushes. Transformer tests are skipped unless the `transformer` extra is installed; CI installs it, so they always run there. Each function/class has an explanatory docstring, and new logic should receive tests.
 
-## Planned modules and next steps
+## Package structure
 
-- `preprocessing.py`: simple whitespace handling (team should decide preprocessing rules before training).
-- `baseline.py`: keyword baseline with boundaries for words and phrases.
+- `cli.py`: the `genz-slang` command-line interface and logging setup.
+- `download_data.py`: downloads the labeled comments and dictionaries from Google Drive and combines the dictionaries.
+- `collection.py`: collects top-level comments from YouTube videos with the YouTube Data API.
 - `data_prep.py`: cleans `Master_file.xlsx` and splits it into train/test CSVs by video.
-- `naive_bayes.py`: CountVectorizer + MultinomialNB using tunable alpha (Lidstone smoothing when `0 < alpha < 1`), cross-validated setting selection, and the most slang-indicative features.
-- `evaluation.py`: binary classification metrics.
-- `collection.py`: placeholder for *approved* Reddit/YouTube collection, not a functioning scraper.
-- `transformer.py`: placeholder for future transformer training/evaluation.
-- `cli.py`: reproducible entry points for the implemented steps.
-
-Before submission: obtain and document data access, agree on an annotation guide and adjudication process, complete transformer experiments, compare on the same test set, add richer tests, connect the final CLI workflow, include required figures and the final presentation, and verify a clean setup can reproduce the reported results.
+- `preprocessing.py`: light text normalization that keeps slang-relevant features such as emojis and punctuation.
+- `baseline.py`: `KeywordBaseline`, dictionary matching with boundaries for words and phrases.
+- `naive_bayes.py`: CountVectorizer + MultinomialNB with tunable alpha (Lidstone smoothing when `0 < alpha < 1`), cross-validated setting selection, and the most slang-indicative features.
+- `tune_nb.py`: grid search over alpha with grouped cross-validation, used to choose the reported Naive Bayes setting.
+- `transformer.py`: `TransformerConfig` and BERTweet fine-tuning, prediction, saving, and evaluation.
+- `evaluation.py`: shared binary classification metrics and the majority-class baseline.
+- `app.py`: the Streamlit comment checker.
 
 ## Collaborating
 
-Create feature branches (e.g., `data-collection`, `baseline`, `transformer`, `documentation`), commit individual changes, push, and open pull requests for review. Everyone should contribute identifiable commits. Do **not** commit `.env` or data files through ordinary Git; use Git LFS or approved cloud distribution as appropriate to the source terms.
+Create feature branches (e.g., `data-collection`, `baseline`, `transformer`, `documentation`), commit individual changes, push, and open pull requests for review. Everyone should contribute identifiable commits. Do **not** commit `.env` or data files through ordinary Git; the data is distributed through Google Drive instead.
 
 ## Attribution and AI use
 
-Team members should document dataset providers, papers, licenses, and the ways AI assistance was used, in keeping with the class and institution's requirements. This starter was generated with AI assistance and needs team review and adaptation.
+We used **Claude Code** (Anthropic's AI coding agent) throughout development: to generate the starter package structure, write and debug code, build the Streamlit app, add logging and docstrings, write tests, and draft this documentation and the architecture diagram. The team reviewed, tested, and edited all AI-generated code, and the hand labeling of the comments was done by the team. BERTweet is from [Nguyen et al. (2020)](https://aclanthology.org/2020.emnlp-demos.2/), loaded through Hugging Face Transformers. Dataset sources are listed in [`docs/data_sources.md`](docs/data_sources.md).
