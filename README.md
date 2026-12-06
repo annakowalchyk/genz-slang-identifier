@@ -26,7 +26,7 @@ Can a model identify whether a YouTube comment contains Gen-Z slang? We compare 
 
 Editable source: [`docs/architecture.drawio`](docs/architecture.drawio), compatible with [draw.io](https://app.diagrams.net/).
 
-Data flows from top to bottom. `download_data.py` fetches the labeled comments and dictionaries, `data_prep.py` splits the comments by video, the three models train on the training split, and `evaluation.py` scores them all on the test split. The CLI (`cli.py`) runs each step, and the Streamlit app (`app.py`) reuses the trained Naive Bayes model and the dictionary.
+Data flows from top to bottom. `download_data.py` fetches the labeled comments and dictionaries, `data_prep.py` splits the comments by video, the supervised models train on the training split, and `evaluation.py` scores them all on the test split. The CLI (`cli.py`) runs each step, and the Streamlit app (`app.py`) reuses the trained Naive Bayes model and the dictionary.
 
 ## Setup
 
@@ -64,7 +64,7 @@ This saves `Master_file.xlsx`, `slang_dictionary.csv`, and `emoji_dictionary.csv
 | Test split | 411 comments from 8 videos (59 contain slang) |
 | Combined dictionary | 218 entries (145 slang terms, 73 emojis) |
 
-The comments were collected with the YouTube Data API (`collection.py`, which needs a `YOUTUBE_API_KEY` in a local `.env` file) and labeled by the team in `Master_file.xlsx`, one tab per video category. A labeled comment has these columns:
+The comments were collected with the YouTube Data API (`collection.py`, which needs a `YOUTUBE_API_KEY` in a local `.env` file) and labeled by the team in `Master_file.xlsx`, one tab per video category. In mid-to-late November 2026, the team manually searched for each category and selected recent videos with several comments. The dataset contains 400 labeled comments per category. Both dictionaries were sourced from pre-existing GitHub dictionary resources; the exact original repository URLs and licenses remain unverified. Emoji-only comments could receive a positive label when the team judged their usage to be slang. A labeled comment has these columns:
 
 | column | meaning |
 |---|---|
@@ -72,7 +72,7 @@ The comments were collected with the YouTube Data API (`collection.py`, which ne
 | `label` | `1` = Gen-Z slang present, `0` = absent |
 | `video_id`, `category`, `comment_id` | provenance, used to split by video |
 
-Sources, links, and dataset details are in [`docs/data_sources.md`](docs/data_sources.md). TODO: document how videos were selected, when comments were collected, and where the dictionaries originally came from.
+Sources, links, and dataset details are in [`docs/data_sources.md`](docs/data_sources.md). See [annotation guidelines](docs/annotation_guidelines.md) for the labeling procedure and its limitations.
 
 ## Command-line interface
 
@@ -92,7 +92,7 @@ genz-slang predict-baseline --text "That song is lowkey amazing" --lexicon data/
 
 ### Reproducing the results
 
-Run these from the repository root, in order. Every command prints its metrics as JSON.
+Run these from the repository root, in order. Evaluation commands print their metrics as JSON.
 
 1. **Download and prepare the data.** Reads the five category tabs of `Master_file.xlsx` (not COMBINED), repairs garbled characters, and sets aside rows whose label is blank or not 0/1 in `needs_label.csv`. It then holds out about 20% of comments as the test set, keeping every video entirely in train or entirely in test. `--seed` (default 42) fixes the split.
 
@@ -113,7 +113,7 @@ Run these from the repository root, in order. Every command prints its metrics a
 
    The last command repeats the baseline with the text-only dictionary, to measure the effect of including emojis.
 
-3. **Naive Bayes.** Choose the smoothing parameter alpha on the training split only, using 5-fold cross-validation grouped by `video_id`. The test split is not touched. Alpha = 0.1 had the best mean F1 (0.439).
+3. **Naive Bayes.** Choose the smoothing parameter alpha on the training split only, using 5-fold cross-validation grouped by `video_id`. The test split is not touched. In the standalone exploratory search, alpha = 0.1 had the best mean F1 (0.439). This search used the default CountVectorizer, whereas the final classifier uses custom preprocessing and tokenization. We retained alpha = 0.1 for the reported experiment; the exploratory CV score does not establish that this is the optimal alpha for the final pipeline.
 
    ```bash
    python -m genz_slang.tune_nb
@@ -164,11 +164,15 @@ Scores on the 411-comment test set (59 contain slang). Precision, recall, and F1
 - **Accuracy is misleading here.** Only 14% of comments contain slang, so always predicting "no slang" is 85.6% accurate but finds nothing. F1 on the slang class is the main metric.
 - **A fixed dictionary struggles.** Words and emojis such as "cap" or 💀 have ordinary meanings too, and new slang is missing from the list. Adding emojis found 3 more slang comments but caused 15 more false alarms.
 - **Learning from labeled data helps.** Naive Bayes more than doubles the dictionary's F1 (0.238 to 0.513). Its strongest slang signals include *bro*, *wtf*, *tf*, *unc*, *💀*, *ngl*, *fr*, and *goated*; *bro*, *wtf*, *tf*, *unc*, and *goated* are not in the dictionary. It also picks up incidental words such as *she's*.
-- **Context matters most.** BERTweet reads words in context rather than as a bag of words, and has the best precision, recall, and F1. It still misses 24 of the 59 slang comments.
+- **BERTweet achieved the strongest observed performance.** BERTweet reads words in context rather than as a bag of words, and has the best precision, recall, and F1. It still misses 24 of the 59 slang comments.
+
+## Limitations
+
+The dataset is a purposive sample of recent YouTube videos, not a random sample of YouTube comments or verified Gen-Z authors. Labels depend on human interpretation of slang, including emoji-only usage, and formal inter-annotator agreement was not documented. The held-out set includes only eight videos and 59 slang comments, so the results should not be generalized beyond similar data without further evaluation. The original GitHub dictionary sources and licenses have not been confirmed, and the shared data files are not pinned to an immutable snapshot. The exploratory Naive Bayes tuning pipeline differs from the final training pipeline, as described above.
 
 ## Interactive comment checker
 
-A Streamlit app lets you paste a YouTube comment and see the Naive Bayes verdict and confidence, which dictionary terms it contains (highlighted, with definitions), and which words pushed the model toward slang. If the data or model is missing, the app downloads the data and trains the model itself on first launch.
+A Streamlit app lets you paste a YouTube comment and see the Naive Bayes verdict and estimated slang probability, which dictionary terms it contains (highlighted, with definitions), and which words pushed the model toward slang. If the data or model is missing, the app downloads the data and trains the model itself on first launch.
 
 ```bash
 streamlit run src/genz_slang/app.py
@@ -176,7 +180,7 @@ streamlit run src/genz_slang/app.py
 
 ## Logging
 
-Every module logs through Python's `logging` module. The CLI shows `INFO` messages by default; `--verbose` adds `DEBUG` detail, and `--log-file` also saves the messages to a file. Both options go **before** the subcommand:
+Major operational modules use Python's `logging` module. The CLI shows `INFO` messages by default; `--verbose` adds `DEBUG` detail, and `--log-file` also saves the messages to a file. Both options go **before** the subcommand:
 
 ```bash
 genz-slang --verbose --log-file logs/run.log train-nb --csv data/processed/train.csv \

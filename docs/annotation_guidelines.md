@@ -1,22 +1,33 @@
-# Annotation guidelines — working draft
+# Annotation guidelines
 
 ## Unit of analysis
 
-Label one complete sentence/comment as `1` if it uses a Gen-Z slang expression, otherwise `0`. The team must agree on whether emoji-only usages count and record that decision here before annotation.
+Each complete YouTube comment receives one binary label: `1` if it contains Gen-Z slang, and `0` otherwise. The task identifies slang usage in text, not the age or generation of the author.
 
-## Rules to finalize with the team
+## Labeling approach
 
-1. Use the slang/emoji reference dictionary as guidance, **not** automatic ground truth for every context.
-2. Consider the intended **meaning in context**: e.g., literal "fire" need not be slang.
-3. Specify handling of quoted slang, negation, sarcasm, emojis, and ambiguous/mixed-language text.
-4. Give each annotator the same rules; independently double-label a subset and adjudicate disagreements.
-5. Keep original labels, adjudicated labels, and provenance separately for auditing.
-6. Remove duplicates and check split contamination before training.
+The team manually reviewed comments and discussed ambiguous examples as a group. Labels reflect the meaning of expressions in context rather than automatic dictionary matches. Conventional abbreviations such as BTW were not treated as Gen-Z slang solely because they are abbreviations. Emojis were preserved in the dataset. Emoji-only comments were eligible for label 1 when the annotators judged that the emoji was being used as slang. Emoji presence alone was not sufficient for a positive label.
+
+The following illustrative examples explain the distinction between literal and slang usage; they are not claimed to be actual dataset rows.
+
+| Example | Illustrative label | Reason |
+|---|---|---|
+| That performance was fire | 1 | Figurative slang expressing approval |
+| The house is on fire | 0 | Literal meaning |
+| BTW, great video | 0 | Conventional abbreviation without other slang |
+| That player is goated | 1 | Slang expressing exceptional ability |
+| 💀 (used to express laughter or disbelief) | 1 | Figurative emoji-only slang usage, when supported by context |
+| 💀 (used literally to refer to death or a skull) | 0 | Literal emoji usage without slang |
+| Thanks for sharing this video | 0 | No slang expression |
+
+## Dataset preparation
+
+The final dataset excludes non-English and unusable comments identified during curation. The automated preparation step repairs encoding where possible, removes blank text, and separates missing or invalid labels. Comments from the same video are kept in the same train/test partition.
 
 ## Dataset fields
 
-Required for training: `text`, `label`. Recommended internal annotation fields: `annotation_id`, `source`, `annotator`, `adjudication_status`, and authorized provenance ID. Do not publish unnecessary personal information.
+The processed dataset contains `comment_id`, `video_id`, `category`, `text`, and `label`. The text and label are used for classification; video IDs are used to group the split.
 
-## Status
+## Annotation limitations
 
-**Not yet approved by the team.** Add examples and define every uncertain case before bulk annotation.
+Slang is context-dependent and changes over time. The repository does not document formal inter-annotator agreement scores, individual annotator assignments, or a complete decision protocol for quotations, sarcasm, and other edge cases. Emoji-only labels depended on annotator judgment. Group discussion helped resolve ambiguous examples, but does not establish independently measured labeling reliability. These limitations should be considered when interpreting model errors and generalizing the findings.
