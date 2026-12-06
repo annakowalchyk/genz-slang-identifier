@@ -3,7 +3,7 @@
 **DSAN 5400 final project**  
 **Team:** Laura Carbaugh, Nina Dukic, Anna Kowalchyk, Eamon Maloney
 
-**Live demo:** _TODO: paste the Streamlit Cloud link here_
+**Live demo:** https://hraacsj9ku7bkut3q6ptae.streamlit.app/#no-gen-z-slang-detected
 
 ## Research question
 
@@ -213,4 +213,4 @@ Create feature branches (e.g., `data-collection`, `baseline`, `transformer`, `do
 
 ## Attribution and AI use
 
-We used **Claude Code** (Anthropic's AI coding agent) throughout development: to generate the starter package structure, write and debug code, build the Streamlit app, add logging and docstrings, write tests, and draft this documentation and the architecture diagram. The team reviewed, tested, and edited all AI-generated code, and the hand labeling of the comments was done by the team. BERTweet is from [Nguyen et al. (2020)](https://aclanthology.org/2020.emnlp-demos.2/), loaded through Hugging Face Transformers. Dataset sources are listed in [`docs/data_sources.md`](docs/data_sources.md).
+We used **Claude Code** throughout development to write and debug code, write tests, and draft this documentation and the architecture diagram. The team reviewed, tested, and edited all AI-generated code, and the hand labeling of the comments was done by the team. BERTweet is from [Nguyen et al. (2020)](https://aclanthology.org/2020.emnlp-demos.2/), loaded through Hugging Face Transformers. Dataset sources are listed in [`docs/data_sources.md`](docs/data_sources.md).
